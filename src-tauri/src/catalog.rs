@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
+
 //! Every app in the suite: what it is, where its releases are and how its setup behaves.
 
 /// How a release proves it came from the app's own signing key, on top of GitHub's SHA-256.
@@ -7,7 +10,7 @@ pub enum Signed {
     No,
     /// `tauri signer sign`: a minisign signature, base64.
     Minisign(&'static str),
-    /// Dōga's own: ECDSA P-256 over SHA-256, in Windows CNG's layout.
+    /// Dōga's and Zakki's: ECDSA P-256 over SHA-256, in Windows CNG's layout.
     Ecdsa(&'static [u8]),
 }
 
@@ -45,6 +48,9 @@ const BASE: App = App {
     id: "", kanji: "", name: "", english: "", about: "", repo: None, asset: "", exe: "", key: "", dirs: &[], update: &[],
     quit: None, closes_itself: false, admin: false, settings_since: None, note: "", signed: Signed::No,
 };
+
+/// The suite's own signing key, for Seikatsu and the apps without one of their own.
+const SUITE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhEQjg3RkQwODg3RjVBRUYKUldUdlduK0kwSCs0alUwQUs4a1FsbHlJcU1VUVJYZy9RTDJqd3hoNExDZEg3SkRJeEVSb1JYeUwK";
 
 pub const APPS: &[App] = &[
     App {
@@ -98,6 +104,7 @@ pub const APPS: &[App] = &[
         id: "shoko", kanji: "書庫", name: "Shoko", english: "File Archiver",
         about: "Opens and makes zip, 7z and more, using every core your PC has.",
         repo: Some("invictus-1/Shoko"), asset: "Shoko-Setup", exe: "Shoko.exe", key: "Shoko", dirs: &[r"Programs\Shoko"], update: &["--quiet"],
+        settings_since: Some("0.6.0"), signed: Signed::Minisign(SUITE),
         ..BASE
     },
     App {
@@ -112,8 +119,17 @@ pub const APPS: &[App] = &[
         id: "saihai", kanji: "采配", name: "Saihai", english: "Task Manager",
         about: "See what is slowing your PC down, and end it. It can take Windows Task Manager's place.",
         repo: Some("invictus-1/Saihai"), asset: "Saihai-Setup", exe: "saihai.exe", key: "Saihai", dirs: &["Saihai"], update: &["--quiet"],
-        closes_itself: true, admin: true,
+        closes_itself: true, admin: true, settings_since: Some("1.1.0"),
         note: "Windows will ask for an administrator. It is new and unsigned, so an antivirus may object.",
+        ..BASE
+    },
+    App {
+        id: "zakki", kanji: "雑記", name: "Zakki", english: "Notes & Text Editor",
+        about: "Notes that save themselves and code in colour, in one light editor. It can take Notepad's place.",
+        repo: Some("invictus-1/Zakki"), asset: "Zakki-Setup", exe: "zakki.exe", key: "Zakki", dirs: &[r"Programs\Zakki"], update: &["--update", "--silent"],
+        closes_itself: true, settings_since: Some("1.0.0"),
+        note: "It is new and unsigned, so an antivirus may object.",
+        signed: Signed::Ecdsa(include_bytes!("../zakki.pub")),
         ..BASE
     },
     App {
@@ -134,7 +150,7 @@ pub const APPS: &[App] = &[
 pub const HUB: App = App {
     id: "seikatsu", kanji: "生活", name: "Seikatsu", english: "App Suite", repo: Some("invictus-1/Seikatsu"), asset: "Seikatsu-Setup-",
     exe: "Seikatsu.exe", key: "Seikatsu", dirs: &[r"Programs\Seikatsu"], update: &["--update"], closes_itself: true,
-    signed: Signed::Minisign("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhEQjg3RkQwODg3RjVBRUYKUldUdlduK0kwSCs0alUwQUs4a1FsbHlJcU1VUVJYZy9RTDJqd3hoNExDZEg3SkRJeEVSb1JYeUwK"),
+    signed: Signed::Minisign(SUITE),
     ..BASE
 };
 

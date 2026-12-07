@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
+
 //! Seikatsu's own setup. It is Seikatsu itself: an exe named "Seikatsu-Setup..." opens the setup
 //! window, and installing copies that same file. Per user, no administrator.
 

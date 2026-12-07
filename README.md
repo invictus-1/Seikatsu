@@ -28,7 +28,8 @@ Every app has its own page, with its own download and a place to report problems
 <a href="https://github.com/invictus-1/Hizou"><img src="docs/apps/hizou.svg" width="32%" alt="Hizou: Image &amp; Video Library"></a> <a href="https://github.com/invictus-1/Tasogare"><img src="docs/apps/tasogare.svg" width="32%" alt="Tasogare: AI Writing Studio"></a> <a href="https://github.com/invictus-1/Doga"><img src="docs/apps/doga.svg" width="32%" alt="Dōga: Video Player"></a><br>
 <a href="https://github.com/invictus-1/Ongaku"><img src="docs/apps/ongaku.svg" width="32%" alt="Ongaku: Music &amp; Audiobook Player"></a> <a href="https://github.com/invictus-1/Kanade"><img src="docs/apps/kanade.svg" width="32%" alt="Kanade: Piano Learning"></a> <a href="https://github.com/invictus-1/gazou"><img src="docs/apps/gazou.svg" width="32%" alt="Gazou: Image Viewer"></a><br>
 <a href="https://github.com/invictus-1/Shorui"><img src="docs/apps/shorui.svg" width="32%" alt="Shorui: PDF Reader &amp; Editor"></a> <a href="https://github.com/invictus-1/Shoko"><img src="docs/apps/shoko.svg" width="32%" alt="Shoko: File Archiver"></a> <a href="https://github.com/invictus-1/Katsudo"><img src="docs/apps/katsudo.svg" width="32%" alt="Katsudō: Activity Tracker"></a><br>
-<a href="https://github.com/invictus-1/Saihai"><img src="docs/apps/saihai.svg" width="32%" alt="Saihai: Task Manager"></a> <img src="docs/apps/kura.svg" width="32%" alt="Kura: Game Shelf"> <img src="docs/apps/tenki.svg" width="32%" alt="Tenki: Weather">
+<a href="https://github.com/invictus-1/Saihai"><img src="docs/apps/saihai.svg" width="32%" alt="Saihai: Task Manager"></a> <a href="https://github.com/invictus-1/Zakki"><img src="docs/apps/zakki.svg" width="32%" alt="Zakki: Notes &amp; Text Editor"></a><br>
+<img src="docs/apps/kura.svg" width="32%" alt="Kura: Game Shelf"> <img src="docs/apps/tenki.svg" width="32%" alt="Tenki: Weather">
 
 </div>
 
@@ -47,7 +48,7 @@ Made for Windows 10 and 11, 64-bit. Removing Seikatsu leaves your apps alone.
 ## What it checks before running anything
 
 - Every setup must match the SHA-256 checksum GitHub lists for it.
-- Hizou, Dōga, Gazou, Katsudō and Seikatsu itself must also carry a signature from their own key.
+- Hizou, Dōga, Gazou, Shoko, Katsudō, Zakki and Seikatsu itself must also carry their maker's signature, from a key that isn't on GitHub.
 - The file is checked on disk and locked before it runs.
 
 Seikatsu talks only to GitHub, to ask for versions and download setups. If Windows is missing WebView2, it gets that from Microsoft. Nothing about you or your PC is collected.
@@ -67,4 +68,10 @@ This makes `dist/Seikatsu-Setup-<version>.exe`, which is both the setup and the 
 
 Updates are signed with `%USERPROFILE%\.seikatsu-release\update.key`. Keep a backup and never commit it: without it, installed copies can't accept updates.
 
-MIT licensed. The fonts, Shippori Mincho and IBM Plex Sans, are under the SIL Open Font License (`ui/fonts`).
+## Licence
+
+Seikatsu is free software under the [GPLv3](LICENSE) with [additional terms](ADDITIONAL-TERMS.md). Use it, change it and share it. If you share it, include the source code, keep the credits, and don't pass it off as your own.
+
+**Every app in the suite is free.** If you paid someone for one, the money didn't go to the people who made it.
+
+The fonts, Shippori Mincho and IBM Plex Sans, are under the SIL Open Font License (`ui/fonts`).

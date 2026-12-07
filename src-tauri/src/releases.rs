@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
+
 //! The newest release of each app, from GitHub, and downloads that are checked before they run.
 
 use crate::catalog::{App, Signed};
@@ -165,7 +168,7 @@ pub fn verify(app: &App, r: &Release, data: &[u8], sig: Option<&[u8]>) -> Result
             key.verify(data, &sig, false).map_err(|_| bad())?;
             // The signature names the file it was made for, so an old setup can't pose as a new one.
             let named = sig.trusted_comment().split('\t').find_map(|p| p.trim().strip_prefix("file:"));
-            if named == Some(r.file.as_str()) && r.file == format!("{}{}.exe", app.asset, r.version) {
+            if named == Some(format!("{}-{}.exe", app.asset.trim_end_matches('-'), r.version).as_str()) {
                 Ok(())
             } else {
                 Err(bad())

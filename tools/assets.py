@@ -25,6 +25,7 @@ icons = {
     'shorui': '書類/assets/icon-256.png',
     'shoko': 'Shoko/assets/icon/256.png',
     'saihai': '采配/docs/icon.png',
+    'zakki': '雑記/docs/icon.png',
     'kura': 'Kura/src-tauri/icons/icon.png',
     'tenki': '天気/src-tauri/icons/icon.png',
 }
