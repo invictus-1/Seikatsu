@@ -160,7 +160,7 @@ pub fn uninstall() {
     let _ = Command::new(env("SystemRoot").join(r"System32\cmd.exe"))
         .env("SEIKATSU_DIR", dir())
         .raw_arg(script)
-        .current_dir(std::env::temp_dir())
+        .current_dir(env("SystemRoot").join("System32"))
         .creation_flags(CREATE_NO_WINDOW)
         .spawn();
 }

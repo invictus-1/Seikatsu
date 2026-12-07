@@ -5,10 +5,10 @@ const rust = await (await fetch('/src-tauri/src/catalog.rs')).text();
 const apps = [...rust.split('pub const APPS')[1].split('pub const HUB')[0].matchAll(/App \{\s+id: "(\w+)", kanji: "([^"]+)", name: "([^"]+)", english: "([^"]+)",\s+about: "([^"]+)",([\s\S]*?)\.\.BASE/g)].map(([, id, kanji, name, english, about, rest]) => ({
   id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '',
 }));
-const here = q.has('fresh') ? [] : q.has('all') ? apps.map((a) => a.id) : ['hizou', 'doga', 'ongaku', 'gazou', 'shorui', 'katsudo', 'tasogare'];
+const here = q.has('fresh') ? [] : q.has('all') ? apps.map((a) => a.id) : ['hizou', 'doga', 'ongaku', 'gazou', 'shorui', 'katsudo', 'tasogare', 'zakki'];
 const old = q.has('fresh') || q.has('all') ? [] : ['ongaku', 'katsudo'];
 for (const a of apps) {
-  Object.assign(a, { here: here.includes(a.id), update: old.includes(a.id), latest: a.repo && '1.2.0', size: a.repo ? (a.name.length * 7 + 3) * 1048576 : 0, settings: true, removable: true, notes: '## New\n- **Faster** opening\n- A `quiet` fix for [long names](x)', date: '' });
+  Object.assign(a, { here: here.includes(a.id), update: old.includes(a.id), latest: a.repo && '1.2.0', size: a.repo ? (a.name.length * 7 + 3) * 1048576 : 0, settings: true, searches: a.id === 'zakki', removable: true, notes: '## New\n- **Faster** opening\n- A `quiet` fix for [long names](x)', date: '' });
   a.installed = a.here ? (a.update ? '1.1.0' : '1.2.0') : null;
 }
 const prefs = { checkOnOpen: true, opening: !q.has('still'), motion: true, paths: {} };
@@ -29,6 +29,8 @@ async function job(id) {
 const api = {
   view: () => ({ version: '0.1.0', hubUpdate: null, asked: 0, prefs, apps: structuredClone(apps.filter((a) => a.here || a.repo)) }),
   check: () => wait(900), start: ({ ids }) => void ids.forEach(job), busy: () => running > 0, close_app: () => true,
+  find_notes: async ({ words }) => [['Kyoto in March', 'Buy green tea near the station'], ['Shopping', 'Tea, rice, light bulbs'], ['Diary', '', true], ['Ideas', 'A tea timer that only counts time away from the screen']]
+    .filter(([t, x]) => words.toLowerCase().split(' ').every((w) => (t + x).toLowerCase().includes(w))).map(([title, text, locked = false], i) => ({ title, text, path: `C:\\Notes\\${i}.md`, line: 1, locked })),
   set_prefs: (p) => void Object.assign(prefs, p),
   setup_info: () => ({ mode: q.get('mode') ?? 'install', version: '0.1.0', existing: q.has('existing'), desktop: true, dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Seikatsu' }),
   setup_run: () => wait(500),

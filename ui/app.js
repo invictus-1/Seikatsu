@@ -13,6 +13,7 @@ const make = (tag, cls, text) => Object.assign(document.createElement(tag), { cl
 let view = { apps: [], prefs: {} };
 let shown = null; // the app whose page is open
 let checking = false;
+let found = null; // {words, notes} or {words, error} while Zakki's notes are searched
 const picked = new Set(); // to install
 const jobs = new Map(); // id → {phase, pct, error}
 const gold = dust($('dust'));
@@ -134,8 +135,10 @@ const plain = (md) => md.replace(/\r/g, '').replace(/<[^>]+>/g, '').replace(/!?\
 
 function paintDetail() {
   const a = view.apps.find((x) => x.id === shown), box = $('detail');
-  $('suite').hidden = !!a;
+  $('suite').hidden = !!a || !!found;
   box.hidden = !a;
+  $('found').hidden = !!a || !found;
+  $('seek').hidden = !view.apps.some((x) => x.searches);
   if (!a) return;
   const j = jobs.get(a.id), open = box.querySelector('details')?.open;
   const btn = (cls, text, act) => { const b = make('button', cls, text); b.dataset.act = act; return b; };
@@ -166,6 +169,53 @@ function paintDetail() {
   }
   box.append(d);
 }
+
+function paintFound() {
+  const { words, notes = [], error } = found;
+  const all = make('button', 'quiet', 'Show all in Zakki');
+  all.dataset.all = '';
+  const list = make('div', 'notes-list');
+  list.append(...notes.map((n, i) => {
+    const b = make('button', 'note');
+    b.dataset.i = i;
+    b.append(make('b', '', n.title || 'Untitled'), make('span', '', n.locked ? 'Locked' : n.text));
+    return b;
+  }));
+  const head = error ?? (notes.length ? (notes.length < 50 ? plural(notes.length, 'note') : 'The first 50 notes') : 'No notes found');
+  $('found').replaceChildren(make('h1', '', head), ...(notes.length ? [list, all] : [make('p', 'small', error ? '' : `Nothing has “${words}” in it.`)]));
+}
+
+let turn = 0;
+/** Zakki is asked after a short pause in typing. Only the newest question's answer counts. */
+function seek() {
+  const words = $('seek').value.trim(), mine = ++turn;
+  clearTimeout(seek.t);
+  if (!words) { found = null; return paintDetail(); }
+  seek.t = setTimeout(async () => {
+    const answer = await call('find_notes', { words }).then((notes) => ({ words, notes }), (e) => ({ words, error: String(e) }));
+    if (mine !== turn) return;
+    found = answer;
+    shown = null;
+    paintFound();
+    paint();
+  }, 150);
+}
+const forget = () => { $('seek').value = ''; seek(); };
+const openNote = (n) => attempt(call('open_note', { path: n?.path ?? null, line: n?.line ?? 0, locked: !!n?.locked, words: found.words }));
+$('seek').addEventListener('input', seek);
+$('found').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) openNote(b.dataset.i ? found.notes[b.dataset.i] : null);
+});
+$('side').addEventListener('keydown', (e) => {
+  const list = [...$('found').querySelectorAll('.note')], at = list.indexOf(document.activeElement);
+  if (!found || $('found').hidden) return;
+  if (e.key === 'Enter' && e.target === $('seek') && !e.isComposing && list.length && found.words === $('seek').value.trim()) openNote(found.notes[0]);
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || e.isComposing) return;
+  e.preventDefault();
+  if (e.key === 'ArrowUp' && at <= 0) $('seek').focus();
+  else list[at + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
+});
 
 function paint() {
   buildGrid();
@@ -230,6 +280,7 @@ T.event.listen('job', async ({ payload: j }) => {
 });
 
 function show(id) {
+  if ($('seek').value) forget();
   shown = id;
   paint();
   if (id) { $('detail').style.animation = 'none'; void $('detail').offsetWidth; $('detail').style.animation = ''; }
@@ -334,7 +385,10 @@ $('win-close').addEventListener('click', async () => {
 });
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('prefs').open && shown) show(null);
+  if (e.key === 'Escape' && !$('prefs').open && !e.isComposing) {
+    if ($('seek').value) { e.preventDefault(); forget(); $('seek').focus(); } else if (shown) show(null);
+  }
+  if (e.key.toLowerCase() === 'f' && e.ctrlKey && !$('prefs').open) { e.preventDefault(); if (!$('seek').hidden) { $('seek').focus(); $('seek').select(); } }
   if (e.key === 'F5') { e.preventDefault(); check(true); }
   const at = document.activeElement?.closest?.('.tile');
   const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols(), ArrowDown: cols() }[e.key];

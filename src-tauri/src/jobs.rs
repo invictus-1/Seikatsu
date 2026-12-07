@@ -123,6 +123,7 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
     held.read_to_end(&mut data).map_err(|e| format!("Couldn't read the download. {e}"))?;
     releases::verify(r.app, &r.release, &data, r.sig.as_deref())?;
     drop(data);
+    releases::right_version(r.app, &r.release, &r.file)?;
     tell(h, r.app.id, "installing", 1.0, None);
     let mut setup = Command::new(&r.file);
     if before.is_some() {

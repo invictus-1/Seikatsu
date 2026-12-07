@@ -17,7 +17,8 @@ Free · No account · No administrator needed
 - 🔴 **See every update at once.** Red means an update is ready. **Update all** takes care of the lot, so you don't have to open each app.
 - 🏮 **Choose what you want.** Take one app or the whole set. They download together and install one by one.
 - 🌸 **Watch the crest fill.** Every app is a petal, and it turns gold once the app is yours.
-- 🗝️ **Open, read, remove.** Select an app to open it, see what's new or uninstall it.
+- 🗝️ **Open, read, remove.** Select an app to open it or its settings, see what's new or uninstall it.
+- 🖋️ **Find a note.** With Zakki installed, type a word to search your notes, and click one to open it. The search stays on your PC.
 
 ## The suite
 
@@ -48,7 +49,8 @@ Made for Windows 10 and 11, 64-bit. Removing Seikatsu leaves your apps alone.
 ## What it checks before running anything
 
 - Every setup must match the SHA-256 checksum GitHub lists for it.
-- Hizou, Dōga, Gazou, Shoko, Katsudō, Zakki and Seikatsu itself must also carry their maker's signature, from a key that isn't on GitHub.
+- Every app except Saihai, and Seikatsu itself, must also carry its maker's signature, from a key that isn't on GitHub.
+- An old setup can't pose as a new one, and versions with known problems are never installed.
 - The file is checked on disk and locked before it runs.
 
 Seikatsu talks only to GitHub, to ask for versions and download setups. If Windows is missing WebView2, it gets that from Microsoft. Nothing about you or your PC is collected.

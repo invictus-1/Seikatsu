@@ -1,7 +1,7 @@
 main { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(300px, 30%) minmax(0, 1fr); height: calc(100% - 40px); }
 
-#side { position: relative; padding: 0 28px 26px 34px; }
-#suite, #detail { height: 100%; display: flex; flex-direction: column; animation: rise .32s var(--ease); }
+#side { position: relative; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; padding: 0 28px 26px 34px; }
+#suite, #detail, #found { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: rise .32s var(--ease); }
 #suite { align-items: center; justify-content: center; text-align: center; gap: 10px; padding-bottom: 24px; }
 #crest { width: min(100%, 300px, 44vh); aspect-ratio: 1; margin-bottom: 14px; border-radius: 50%; transition: transform .25s var(--ease); }
 #crest:hover { transform: scale(1.025); }
@@ -41,6 +41,22 @@ main { position: relative; z-index: 1; display: grid; grid-template-columns: min
 #detail .links { display: flex; gap: 20px; }
 #detail .links button { color: var(--soft); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 4px; min-height: 30px; }
 #detail .links button:hover { color: var(--gold-hi); text-decoration-color: currentColor; }
+
+/* Zakki's notes */
+#seek { flex: none; width: 100%; height: 40px; padding: 0 14px; font: inherit; color: var(--ink); background: #0a0606cc; border: 1px solid var(--edge); border-radius: 3px; user-select: text; cursor: text; transition: border-color .12s; }
+#seek::placeholder { color: var(--soft); opacity: 1; }
+#seek:hover { border-color: var(--gold-lo); }
+#seek:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 1px var(--gold); }
+#seek::-webkit-search-cancel-button { appearance: none; width: 12px; height: 12px; cursor: pointer; background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+#found { gap: 10px; padding-top: 10px; }
+#found h1 { font-size: 24px; }
+#found .notes-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-lo) transparent; display: flex; flex-direction: column; gap: 6px; padding: 3px 6px 3px 3px; }
+#found .note { flex: none; display: grid; text-align: left; padding: 9px 12px; border: 1px solid var(--edge); border-radius: 3px; background: #140c0c99; transition: border-color .12s, background-color .12s; }
+#found .note:hover { border-color: var(--gold-lo); background: var(--lacquer-lit); }
+#found .note b { color: var(--gold-hi); font-weight: 600; }
+#found .note b, #found .note span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#found .note span { color: var(--soft); font-size: 13px; }
+#found .note:focus-visible { outline-offset: 0; }
 
 /* The tray of lacquer tiles */
 #grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(130px, 1fr); gap: 12px; padding: 6px 26px 26px 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-lo) transparent; perspective: 1400px; }

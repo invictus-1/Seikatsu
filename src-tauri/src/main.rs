@@ -7,6 +7,7 @@
 mod catalog;
 mod installed;
 mod jobs;
+mod notes;
 mod releases;
 mod setup;
 mod webview2;
@@ -102,6 +103,8 @@ struct Card {
     here: bool,
     removable: bool,
     settings: bool,
+    /// Its notes can be searched from here.
+    searches: bool,
     latest: Option<String>,
     update: bool,
     size: u64,
@@ -128,6 +131,7 @@ fn card(hub: &Hub, app: &'static App) -> Card {
         here: found.is_some(),
         removable: found.as_ref().is_some_and(|f| f.uninstall.is_some()),
         settings: opens_settings(app, version.as_deref()),
+        searches: notes::can(app, version.as_deref()),
         update: matches!((&release, &version), (Some(r), Some(v)) if releases::newer(&r.version, v)),
         latest: release.as_ref().map(|r| r.version.clone()),
         size: release.as_ref().map_or(0, |r| r.size),
@@ -342,7 +346,7 @@ fn main() {
     builder
         .manage(Hub { prefs: Mutex::new(load("settings.json")), known: Mutex::new(load("releases.json")), queue: Default::default() })
         .manage(mode)
-        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, remove, page, set_prefs, setup_info, setup_run, setup_launch])
+        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, set_prefs, setup_info, setup_run, setup_launch])
         .setup(move |app| {
             let (url, title, w, h) = match mode {
                 setup::Mode::Hub => ("index.html", "Seikatsu", 1200.0, 780.0),

@@ -67,20 +67,30 @@ fn say(e: ureq::Error) -> String {
     }
 }
 
+/// Asks GitHub for something, and once more if the connection drops or GitHub stumbles.
+fn ask(url: &str) -> Result<ureq::Response, String> {
+    let go = || agent().map(|a| a.get(url).set("Accept", "application/vnd.github+json, */*").call());
+    match go()? {
+        Err(ureq::Error::Transport(_) | ureq::Error::Status(500..=599, _)) => {
+            std::thread::sleep(Duration::from_millis(700));
+            go()?.map_err(say)
+        }
+        answer => answer.map_err(say),
+    }
+}
+
 pub fn latest(app: &App) -> Result<Release, String> {
     let repo = app.repo.ok_or("This app has no public releases.")?;
-    let json: serde_json::Value = agent()?
-        .get(&format!("https://api.github.com/repos/{repo}/releases/latest"))
-        .set("Accept", "application/vnd.github+json")
-        .call()
-        .map_err(say)?
-        .into_json()
-        .map_err(|_| "GitHub's answer couldn't be read.")?;
+    let json: serde_json::Value = ask(&format!("https://api.github.com/repos/{repo}/releases/latest"))?.into_json().map_err(|_| "GitHub's answer couldn't be read.")?;
     parse(app, repo, &json)
 }
 
 fn parse(app: &App, repo: &str, json: &serde_json::Value) -> Result<Release, String> {
     let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
+    let version = text(&json["tag_name"]).trim_start_matches('v').to_string();
+    if newer(app.least, &version) {
+        return Err(format!("GitHub offers {version}, which is too old to be safe."));
+    }
     let assets = json["assets"].as_array().ok_or("The release has no files.")?;
     let setup = assets
         .iter()
@@ -98,7 +108,7 @@ fn parse(app: &App, repo: &str, json: &serde_json::Value) -> Result<Release, Str
     let ours = |url: String| url.to_lowercase().starts_with(&home).then_some(url);
     let sig = assets.iter().find(|a| text(&a["name"]) == format!("{file}.sig")).and_then(|a| ours(text(&a["browser_download_url"])));
     Ok(Release {
-        version: text(&json["tag_name"]).trim_start_matches('v').to_string(),
+        version,
         notes: text(&json["body"]).chars().take(6000).collect(),
         date: text(&json["published_at"]),
         url: ours(text(&setup["browser_download_url"])).ok_or("The setup file isn't on GitHub.")?,
@@ -147,8 +157,25 @@ fn fetch(r: &Release, to: &Path, step: &mut impl FnMut(f64) -> bool) -> Result<(
 pub fn signature(r: &Release) -> Result<Vec<u8>, String> {
     let url = r.sig.as_ref().ok_or("The release isn't signed, so nothing was run.")?;
     let mut sig = Vec::new();
-    agent()?.get(url).call().map_err(say)?.into_reader().take(64 * 1024).read_to_end(&mut sig).map_err(|_| "The signature couldn't be read.")?;
+    ask(url)?.into_reader().take(64 * 1024).read_to_end(&mut sig).map_err(|_| "The signature couldn't be read.")?;
     Ok(sig)
+}
+
+/// ECDSA P-256, checked by Windows itself. The key is in its own layout.
+fn by_windows(key: &[u8], hash: &[u8], sig: &[u8]) -> bool {
+    use windows_sys::Win32::Security::Cryptography::{BCryptDestroyKey, BCryptImportKeyPair, BCryptVerifySignature, BCRYPT_ECCPUBLIC_BLOB, BCRYPT_ECDSA_P256_ALG_HANDLE};
+    if key.len() != 72 || hash.len() != 32 || sig.len() != 64 {
+        return false;
+    }
+    unsafe {
+        let mut k = std::ptr::null_mut();
+        if BCryptImportKeyPair(BCRYPT_ECDSA_P256_ALG_HANDLE, std::ptr::null_mut(), BCRYPT_ECCPUBLIC_BLOB, &mut k, key.as_ptr(), key.len() as u32, 0) != 0 {
+            return false;
+        }
+        let good = BCryptVerifySignature(k, std::ptr::null(), hash.as_ptr(), 32, sig.as_ptr(), 64, 0) == 0;
+        BCryptDestroyKey(k);
+        good
+    }
 }
 
 /// The file is exactly the one GitHub lists and, where the app has a signing key, made with it.
@@ -168,20 +195,27 @@ pub fn verify(app: &App, r: &Release, data: &[u8], sig: Option<&[u8]>) -> Result
             key.verify(data, &sig, false).map_err(|_| bad())?;
             // The signature names the file it was made for, so an old setup can't pose as a new one.
             let named = sig.trusted_comment().split('\t').find_map(|p| p.trim().strip_prefix("file:"));
-            if named == Some(format!("{}-{}.exe", app.asset.trim_end_matches('-'), r.version).as_str()) {
+            let name = app.asset.trim_end_matches(['-', '.']);
+            if ['-', '.'].iter().any(|c| named == Some(format!("{name}{c}{}.exe", r.version).as_str())) {
                 Ok(())
             } else {
                 Err(bad())
             }
         }
         Signed::Ecdsa(blob) => {
-            use p256::ecdsa::{signature::hazmat::PrehashVerifier, Signature, VerifyingKey};
-            // Windows CNG: "ECS1", the key length, then X and Y. SEC1 is 04, X, Y.
-            let point: Vec<u8> = [4u8].into_iter().chain(blob.get(8..72).ok_or_else(bad)?.iter().copied()).collect();
-            let key = VerifyingKey::from_sec1_bytes(&point).map_err(|_| bad())?;
-            let sig = sig.and_then(|s| Signature::from_slice(s).ok()).ok_or_else(bad)?;
-            key.verify_prehash(&hash, &sig).map_err(|_| bad())
+            let sig = sig.ok_or_else(bad)?;
+            if by_windows(blob, &hash, sig) { Ok(()) } else { Err(bad()) }
         }
+    }
+}
+
+/// Dōga's and Zakki's signatures name no file. The version inside the setup, which they do cover, has
+/// to be the one GitHub claims.
+pub fn right_version(app: &App, r: &Release, file: &Path) -> Result<(), String> {
+    if !matches!(app.signed, Signed::Ecdsa(_)) || crate::installed::file_version(file).is_some_and(|v| numbers(&v) == numbers(&r.version)) {
+        Ok(())
+    } else {
+        Err("The setup isn't the version GitHub says it is, so nothing was run.".into())
     }
 }
 
@@ -199,17 +233,20 @@ mod tests {
     #[test]
     fn only_real_setups_are_taken() {
         let app = find("kanade").unwrap();
-        let there = "https://github.com/invictus-1/Kanade/releases/download/v0.2.1/k.exe";
+        let there = "https://github.com/invictus-1/Kanade/releases/download/v9.2.1/k.exe";
         let make = |name: &str, url: &str| {
-            serde_json::json!({"tag_name": "v0.2.1", "assets": [
-                {"name": "Kanade.Setup.0.2.1.Offline.exe", "browser_download_url": there, "size": 9},
+            serde_json::json!({"tag_name": "v9.2.1", "assets": [
+                {"name": "Kanade.Setup.9.2.1.Offline.exe", "browser_download_url": there, "size": 9},
                 {"name": name, "browser_download_url": url, "size": 5, "digest": "sha256:AB"}]})
         };
         let get = |name: &str, url: &str| parse(app, "invictus-1/Kanade", &make(name, url));
-        let good = get("Kanade.Setup.0.2.1.exe", there).unwrap();
-        assert_eq!((good.version.as_str(), good.size, good.sha256.as_str()), ("0.2.1", 5, "ab"));
-        assert!(get("Kanade.Setup.0.2.1.exe", "https://example.com/k.exe").is_err());
+        let good = get("Kanade.Setup.9.2.1.exe", there).unwrap();
+        assert_eq!((good.version.as_str(), good.size, good.sha256.as_str()), ("9.2.1", 5, "ab"));
+        assert!(get("Kanade.Setup.9.2.1.exe", "https://example.com/k.exe").is_err());
         assert!(get(r"Kanade.Setup.\..\x.exe", there).is_err());
+        let mut old = make("Kanade.Setup.0.2.1.exe", there);
+        old["tag_name"] = "v0.2.1".into();
+        assert!(parse(app, "invictus-1/Kanade", &old).unwrap_err().contains("too old"));
     }
 
     /// The setup tools/build.ps1 just made is one Seikatsu would accept. The build runs this.
@@ -240,14 +277,17 @@ mod tests {
             download(&r, &file, |_| true).unwrap();
             let mut data = std::fs::read(&file).unwrap();
             let sig = if matches!(app.signed, Signed::No) { None } else { Some(signature(&r).unwrap()) };
-            let ok = verify(app, &r, &data, sig.as_deref());
+            let ok = verify(app, &r, &data, sig.as_deref()).and_then(|()| right_version(app, &r, &file));
+            // A real setup that is called a newer one.
+            let posing = Release { version: "99.0.0".into(), ..r.clone() };
+            let caught = verify(app, &posing, &data, sig.as_deref()).and_then(|()| right_version(app, &posing, &file)).is_err();
             data[1000] ^= 1;
             // Even if GitHub's checksum were changed to match, the signature has to catch it.
             let matching = Release { sha256: Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect(), ..r.clone() };
             let refused = verify(app, &r, &data, sig.as_deref()).is_err();
             let by_signature = verify(app, &matching, &data, sig.as_deref()).is_err();
-            println!("{:9} {:7} {:28} {ok:?}  tampered refused: {refused}, by signature alone: {by_signature}", app.id, r.version, r.file);
-            failed += (ok.is_err() || !refused || (!by_signature && !matches!(app.signed, Signed::No))) as i32;
+            println!("{:9} {:7} {:28} {ok:?}  tampered refused: {refused}, by signature alone: {by_signature}, posing as newer refused: {caught}", app.id, r.version, r.file);
+            failed += (ok.is_err() || !refused || (!(by_signature && caught) && !matches!(app.signed, Signed::No))) as i32;
         }
         std::fs::remove_dir_all(dir).unwrap();
         assert_eq!(failed, 0);

@@ -56,7 +56,7 @@ pub fn find(app: &App, extra: Option<&str>) -> Option<Found> {
     Some(Found { exe, version, uninstall })
 }
 
-fn file_version(exe: &Path) -> Option<String> {
+pub fn file_version(exe: &Path) -> Option<String> {
     let path: Vec<u16> = exe.as_os_str().encode_wide().chain([0]).collect();
     unsafe {
         let size = GetFileVersionInfoSizeW(path.as_ptr(), std::ptr::null_mut());
