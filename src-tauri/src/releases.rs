@@ -1,0 +1,252 @@
+//! The newest release of each app, from GitHub, and downloads that are checked before they run.
+
+use crate::catalog::{App, Signed};
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::fs::File;
+use std::io::{Read, Write};
+use std::path::Path;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+/// Bigger than any setup in the suite.
+const LARGEST: u64 = 1 << 30;
+pub const CANCELLED: &str = "cancelled";
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Release {
+    pub version: String,
+    pub notes: String,
+    pub date: String,
+    pub file: String,
+    pub url: String,
+    pub size: u64,
+    pub sha256: String,
+    pub sig: Option<String>,
+}
+
+fn agent() -> Result<&'static ureq::Agent, String> {
+    static AGENT: OnceLock<Option<ureq::Agent>> = OnceLock::new();
+    AGENT
+        .get_or_init(|| {
+            let tls = native_tls::TlsConnector::new().ok()?;
+            Some(
+                ureq::AgentBuilder::new()
+                    .tls_connector(std::sync::Arc::new(tls))
+                    .https_only(true)
+                    .timeout_connect(Duration::from_secs(15))
+                    .timeout_read(Duration::from_secs(30))
+                    .user_agent(concat!("Seikatsu/", env!("CARGO_PKG_VERSION")))
+                    .build(),
+            )
+        })
+        .as_ref()
+        .ok_or_else(|| "Windows couldn't set up a secure connection.".into())
+}
+
+fn numbers(v: &str) -> Vec<u64> {
+    let mut n: Vec<u64> = v.trim().trim_start_matches('v').split(['.', '-', '+']).take(3).map(|p| p.parse().unwrap_or(0)).collect();
+    n.resize(3, 0);
+    n
+}
+
+pub fn newer(a: &str, b: &str) -> bool {
+    numbers(a) > numbers(b)
+}
+
+fn say(e: ureq::Error) -> String {
+    match e {
+        ureq::Error::Status(403 | 429, _) => "GitHub is limiting this PC for now. Try again in an hour.".into(),
+        ureq::Error::Status(404, _) => "There is no release yet.".into(),
+        ureq::Error::Status(code, _) => format!("GitHub answered with an error ({code})."),
+        ureq::Error::Transport(_) => "Couldn't reach GitHub. Check your internet connection.".into(),
+    }
+}
+
+pub fn latest(app: &App) -> Result<Release, String> {
+    let repo = app.repo.ok_or("This app has no public releases.")?;
+    let json: serde_json::Value = agent()?
+        .get(&format!("https://api.github.com/repos/{repo}/releases/latest"))
+        .set("Accept", "application/vnd.github+json")
+        .call()
+        .map_err(say)?
+        .into_json()
+        .map_err(|_| "GitHub's answer couldn't be read.")?;
+    parse(app, repo, &json)
+}
+
+fn parse(app: &App, repo: &str, json: &serde_json::Value) -> Result<Release, String> {
+    let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
+    let assets = json["assets"].as_array().ok_or("The release has no files.")?;
+    let setup = assets
+        .iter()
+        .find(|a| {
+            let n = text(&a["name"]);
+            n.starts_with(app.asset) && n.ends_with(".exe") && !n.to_lowercase().contains("offline")
+        })
+        .ok_or("The release has no setup file.")?;
+    let file = text(&setup["name"]);
+    // The name becomes a file on this PC, and the link is fetched: accept only what GitHub makes.
+    if !file.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+        return Err("The setup file has an unexpected name.".into());
+    }
+    let home = format!("https://github.com/{repo}/releases/download/").to_lowercase();
+    let ours = |url: String| url.to_lowercase().starts_with(&home).then_some(url);
+    let sig = assets.iter().find(|a| text(&a["name"]) == format!("{file}.sig")).and_then(|a| ours(text(&a["browser_download_url"])));
+    Ok(Release {
+        version: text(&json["tag_name"]).trim_start_matches('v').to_string(),
+        notes: text(&json["body"]).chars().take(6000).collect(),
+        date: text(&json["published_at"]),
+        url: ours(text(&setup["browser_download_url"])).ok_or("The setup file isn't on GitHub.")?,
+        size: setup["size"].as_u64().unwrap_or(0),
+        sha256: setup["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or_default().to_lowercase(),
+        sig,
+        file,
+    })
+}
+
+/// Downloads a setup, trying again after a hiccup. `step` gets the share done and says whether to go on.
+pub fn download(r: &Release, to: &Path, mut step: impl FnMut(f64) -> bool) -> Result<(), String> {
+    for pause in [1, 3] {
+        match fetch(r, to, &mut step) {
+            Err(e) if e != CANCELLED => std::thread::sleep(Duration::from_secs(pause)),
+            done => return done,
+        }
+    }
+    fetch(r, to, &mut step)
+}
+
+fn fetch(r: &Release, to: &Path, step: &mut impl FnMut(f64) -> bool) -> Result<(), String> {
+    if r.size == 0 || r.size > LARGEST {
+        return Err("The setup file has an unexpected size.".into());
+    }
+    let mut from = agent()?.get(&r.url).call().map_err(say)?.into_reader().take(r.size + 1);
+    let mut out = File::create(to).map_err(|e| format!("Couldn't save the download. {e}"))?;
+    let (mut buf, mut done) = (vec![0u8; 256 * 1024], 0u64);
+    loop {
+        if !step(done as f64 / r.size as f64) {
+            return Err(CANCELLED.into());
+        }
+        let n = from.read(&mut buf).map_err(|_| "The download was interrupted.")?;
+        if n == 0 {
+            break;
+        }
+        out.write_all(&buf[..n]).map_err(|e| format!("Couldn't save the download. {e}"))?;
+        done += n as u64;
+    }
+    if done != r.size {
+        return Err("The download was cut short.".into());
+    }
+    out.sync_all().map_err(|e| format!("Couldn't save the download. {e}"))
+}
+
+pub fn signature(r: &Release) -> Result<Vec<u8>, String> {
+    let url = r.sig.as_ref().ok_or("The release isn't signed, so nothing was run.")?;
+    let mut sig = Vec::new();
+    agent()?.get(url).call().map_err(say)?.into_reader().take(64 * 1024).read_to_end(&mut sig).map_err(|_| "The signature couldn't be read.")?;
+    Ok(sig)
+}
+
+/// The file is exactly the one GitHub lists and, where the app has a signing key, made with it.
+pub fn verify(app: &App, r: &Release, data: &[u8], sig: Option<&[u8]>) -> Result<(), String> {
+    let hash = Sha256::digest(data);
+    let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+    if r.sha256.len() != 64 || hex != r.sha256 {
+        return Err("The download doesn't match GitHub's checksum, so nothing was run.".into());
+    }
+    let bad = || "The signature check failed, so nothing was run.".to_string();
+    match app.signed {
+        Signed::No => Ok(()),
+        Signed::Minisign(key) => {
+            let text = |b64: &[u8]| String::from_utf8(base64::engine::general_purpose::STANDARD.decode(b64.trim_ascii()).ok()?).ok();
+            let key = text(key.as_bytes()).and_then(|k| minisign_verify::PublicKey::decode(&k).ok()).ok_or_else(bad)?;
+            let sig = sig.and_then(text).and_then(|s| minisign_verify::Signature::decode(&s).ok()).ok_or_else(bad)?;
+            key.verify(data, &sig, false).map_err(|_| bad())?;
+            // The signature names the file it was made for, so an old setup can't pose as a new one.
+            let named = sig.trusted_comment().split('\t').find_map(|p| p.trim().strip_prefix("file:"));
+            if named == Some(r.file.as_str()) && r.file == format!("{}{}.exe", app.asset, r.version) {
+                Ok(())
+            } else {
+                Err(bad())
+            }
+        }
+        Signed::Ecdsa(blob) => {
+            use p256::ecdsa::{signature::hazmat::PrehashVerifier, Signature, VerifyingKey};
+            // Windows CNG: "ECS1", the key length, then X and Y. SEC1 is 04, X, Y.
+            let point: Vec<u8> = [4u8].into_iter().chain(blob.get(8..72).ok_or_else(bad)?.iter().copied()).collect();
+            let key = VerifyingKey::from_sec1_bytes(&point).map_err(|_| bad())?;
+            let sig = sig.and_then(|s| Signature::from_slice(s).ok()).ok_or_else(bad)?;
+            key.verify_prehash(&hash, &sig).map_err(|_| bad())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::{find, APPS};
+
+    #[test]
+    fn versions() {
+        assert!(newer("0.10.0", "0.9.9") && newer("v1.0", "0.9.9") && newer("2.1.3", "2.1"));
+        assert!(!newer("0.5.1", "0.5.1") && !newer("0.5.1", "0.5.1.0") && !newer("junk", "0.0.1"));
+    }
+
+    #[test]
+    fn only_real_setups_are_taken() {
+        let app = find("kanade").unwrap();
+        let there = "https://github.com/invictus-1/Kanade/releases/download/v0.2.1/k.exe";
+        let make = |name: &str, url: &str| {
+            serde_json::json!({"tag_name": "v0.2.1", "assets": [
+                {"name": "Kanade.Setup.0.2.1.Offline.exe", "browser_download_url": there, "size": 9},
+                {"name": name, "browser_download_url": url, "size": 5, "digest": "sha256:AB"}]})
+        };
+        let get = |name: &str, url: &str| parse(app, "invictus-1/Kanade", &make(name, url));
+        let good = get("Kanade.Setup.0.2.1.exe", there).unwrap();
+        assert_eq!((good.version.as_str(), good.size, good.sha256.as_str()), ("0.2.1", 5, "ab"));
+        assert!(get("Kanade.Setup.0.2.1.exe", "https://example.com/k.exe").is_err());
+        assert!(get(r"Kanade.Setup.\..\x.exe", there).is_err());
+    }
+
+    /// The setup tools/build.ps1 just made is one Seikatsu would accept. The build runs this.
+    #[test]
+    #[ignore]
+    fn own_setup() {
+        let version = env!("CARGO_PKG_VERSION");
+        let file = format!("Seikatsu-Setup-{version}.exe");
+        let data = std::fs::read(format!("../dist/{file}")).unwrap();
+        let sig = std::fs::read(format!("../dist/{file}.sig")).unwrap();
+        let sha256 = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
+        let r = Release { version: version.into(), file, sha256, ..Default::default() };
+        verify(&crate::catalog::HUB, &r, &data, Some(&sig)).unwrap();
+        assert!(verify(&crate::catalog::HUB, &r, &data, None).is_err());
+    }
+
+    /// Downloads every app's real setup and checks it, running nothing:
+    /// cargo test --release live -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn live() {
+        let dir = std::env::temp_dir().join(format!("seikatsu-live-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut failed = 0;
+        for app in APPS.iter().filter(|a| a.repo.is_some()) {
+            let r = latest(app).unwrap();
+            let file = dir.join(&r.file);
+            download(&r, &file, |_| true).unwrap();
+            let mut data = std::fs::read(&file).unwrap();
+            let sig = if matches!(app.signed, Signed::No) { None } else { Some(signature(&r).unwrap()) };
+            let ok = verify(app, &r, &data, sig.as_deref());
+            data[1000] ^= 1;
+            // Even if GitHub's checksum were changed to match, the signature has to catch it.
+            let matching = Release { sha256: Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect(), ..r.clone() };
+            let refused = verify(app, &r, &data, sig.as_deref()).is_err();
+            let by_signature = verify(app, &matching, &data, sig.as_deref()).is_err();
+            println!("{:9} {:7} {:28} {ok:?}  tampered refused: {refused}, by signature alone: {by_signature}", app.id, r.version, r.file);
+            failed += (ok.is_err() || !refused || (!by_signature && !matches!(app.signed, Signed::No))) as i32;
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(failed, 0);
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "seikatsu",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-sans": "^5.1.0",
+    "@fontsource/shippori-mincho-b1": "^5.1.0",
+    "@tauri-apps/cli": "^2.1.0"
+  }
+}

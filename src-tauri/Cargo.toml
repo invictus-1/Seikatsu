@@ -1,0 +1,31 @@
+[package]
+name = "seikatsu"
+version = "0.1.0"
+description = "Seikatsu: installs, updates and opens every app in the 生活 Suite"
+edition = "2021"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-single-instance = "2"
+ureq = { version = "2", default-features = false, features = ["native-tls", "json"] }
+native-tls = "0.2"
+sha2 = "0.10"
+minisign-verify = "0.2"
+base64 = "0.22"
+p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
+winreg = "0.52"
+mslnk = "0.1"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_LibraryLoader"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

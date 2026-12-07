@@ -1,0 +1,7 @@
+node_modules/
+target/
+src-tauri/gen/
+dist/
+*.key
+src-tauri/icons/android/
+src-tauri/icons/ios/

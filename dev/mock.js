@@ -1,0 +1,37 @@
+// Stands in for Rust in a plain browser, with made-up state. Serve the project folder and open
+// ui/index.html (?fresh: nothing installed, ?all: the whole set) or ui/setup.html (?mode=uninstall).
+const q = new URLSearchParams(location.search);
+const rust = await (await fetch('/src-tauri/src/catalog.rs')).text();
+const apps = [...rust.split('pub const APPS')[1].split('pub const HUB')[0].matchAll(/App \{\s+id: "(\w+)", kanji: "([^"]+)", name: "([^"]+)", english: "([^"]+)",\s+about: "([^"]+)",([\s\S]*?)\.\.BASE/g)].map(([, id, kanji, name, english, about, rest]) => ({
+  id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '',
+}));
+const here = q.has('fresh') ? [] : q.has('all') ? apps.map((a) => a.id) : ['hizou', 'doga', 'ongaku', 'gazou', 'shorui', 'katsudo', 'tasogare'];
+const old = q.has('fresh') || q.has('all') ? [] : ['ongaku', 'katsudo'];
+for (const a of apps) {
+  Object.assign(a, { here: here.includes(a.id), update: old.includes(a.id), latest: a.repo && '1.2.0', size: a.repo ? (a.name.length * 7 + 3) * 1048576 : 0, settings: true, removable: true, notes: '## New\n- **Faster** opening\n- A `quiet` fix for [long names](x)', date: '' });
+  a.installed = a.here ? (a.update ? '1.1.0' : '1.2.0') : null;
+}
+const prefs = { checkOnOpen: true, opening: !q.has('still'), motion: true, paths: {} };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let hear = () => {}, running = 0, turn = Promise.resolve();
+async function job(id) {
+  const a = apps.find((x) => x.id === id), tell = (phase, pct = 1, error = null) => hear({ payload: { id, phase, pct, error } });
+  running++;
+  for (let p = 0; p < 1; p += .02 + Math.random() * .03) { tell('downloading', p); await wait(70); }
+  tell('checking'); await wait(200); tell('ready');
+  await (turn = turn.then(async () => { tell('installing'); await wait(1400); }));
+  running--;
+  if (q.get('fail') === id) return tell('failed', 1, "The download doesn't match GitHub's checksum, so nothing was run.");
+  if (q.get('open') === id) return tell('open');
+  Object.assign(a, { here: true, update: false, installed: a.latest });
+  tell('done');
+}
+const api = {
+  view: () => ({ version: '0.1.0', hubUpdate: null, asked: 0, prefs, apps: structuredClone(apps.filter((a) => a.here || a.repo)) }),
+  check: () => wait(900), start: ({ ids }) => void ids.forEach(job), busy: () => running > 0, close_app: () => true,
+  set_prefs: (p) => void Object.assign(prefs, p),
+  setup_info: () => ({ mode: q.get('mode') ?? 'install', version: '0.1.0', existing: q.has('existing'), desktop: true, dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Seikatsu' }),
+  setup_run: () => wait(500),
+};
+const win = new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : async () => {}) });
+export default { core: { invoke: async (c, a) => api[c]?.(a) }, window: { getCurrentWindow: () => win }, event: { listen: async (_, f) => void (hear = f) } };

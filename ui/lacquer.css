@@ -1,0 +1,86 @@
+/* The look shared by the hub and its setup: a black lacquer box with gold inlay (maki-e) and a
+   vermilion lining. Gold marks what you have, vermilion what needs you, plain black the rest. */
+@font-face { font-family: Mincho; font-weight: 500; src: url(fonts/mincho-500.woff2); unicode-range: U+2E80-FFEF; }
+@font-face { font-family: Mincho; font-weight: 800; src: url(fonts/mincho-800.woff2); unicode-range: U+2E80-FFEF; }
+@font-face { font-family: Mincho; font-weight: 500; src: url(fonts/mincho-latin-500.woff2); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: Mincho; font-weight: 800; src: url(fonts/mincho-latin-800.woff2); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: Mincho; font-weight: 500; src: url(fonts/mincho-ext-500.woff2); unicode-range: U+0100-024F; }
+@font-face { font-family: Mincho; font-weight: 800; src: url(fonts/mincho-ext-800.woff2); unicode-range: U+0100-024F; }
+@font-face { font-family: Plex; font-weight: 400; src: url(fonts/plex-latin-400.woff2); unicode-range: U+0000-00FF, U+2000-206F, U+2122; }
+@font-face { font-family: Plex; font-weight: 500; src: url(fonts/plex-latin-500.woff2); unicode-range: U+0000-00FF, U+2000-206F, U+2122; }
+@font-face { font-family: Plex; font-weight: 600; src: url(fonts/plex-latin-600.woff2); unicode-range: U+0000-00FF, U+2000-206F, U+2122; }
+@font-face { font-family: Plex; font-weight: 400; src: url(fonts/plex-latin-ext-400.woff2); unicode-range: U+0100-024F; }
+@font-face { font-family: Plex; font-weight: 500; src: url(fonts/plex-latin-ext-500.woff2); unicode-range: U+0100-024F; }
+@font-face { font-family: Plex; font-weight: 600; src: url(fonts/plex-latin-ext-600.woff2); unicode-range: U+0100-024F; }
+
+:root {
+  color-scheme: dark;
+  --black: #0a0606;
+  --lacquer: #140c0c;
+  --lacquer-lit: #21100f;
+  --edge: #3b2620;
+  --gold: #e2b659;
+  --gold-hi: #fff0bd;
+  --gold-lo: #9a6a24;
+  --red: #c22a20;
+  --red-hi: #ec5140;
+  --red-lo: #5e100d;
+  --ink: #f5e9d4;
+  --soft: #bda98d;
+  --leaf: linear-gradient(160deg, #fff0bd 0%, #e9c168 28%, #b9822f 55%, #f3d382 78%, #a87328 100%);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--black); color: var(--ink); font: 14px/1.5 Plex, "Segoe UI", sans-serif; user-select: none; cursor: default; }
+body::before { content: ""; position: fixed; inset: 0; background: radial-gradient(90% 70% at 16% 42%, #3a0c0a 0%, #1b0808 42%, transparent 72%); }
+h1, h2 { font-family: Mincho, "Yu Mincho", serif; font-weight: 800; line-height: 1.15; margin: 0; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+#dust { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.leaf { background: var(--leaf); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gold, .quiet { height: 42px; padding: 0 22px; border-radius: 3px; font-weight: 600; white-space: nowrap; transition: transform .12s var(--ease), filter .12s, background-color .12s, border-color .12s; }
+.gold { position: relative; overflow: hidden; color: #2a1406; background: var(--leaf); box-shadow: inset 0 0 0 1px #fff3c855, 0 6px 22px #0009; }
+.gold::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, #fffbe6cc 50%, transparent 60%); transform: translateX(-110%); }
+.gold:hover::after { transform: translateX(110%); transition: transform .55s var(--ease); }
+.gold:hover { filter: brightness(1.07); }
+.quiet { color: var(--gold); border: 1px solid var(--edge); background: #140c0c99; }
+.quiet:hover { border-color: var(--gold-lo); background: var(--lacquer-lit); }
+.gold:active, .quiet:active { transform: scale(.97); }
+.gold:disabled, .quiet:disabled { color: var(--gold); background: #140c0c; box-shadow: inset 0 0 0 1px var(--edge); cursor: default; filter: none; }
+.gold:disabled::after { animation: work 1.5s ease-in-out infinite; opacity: .28; }
+@keyframes work { to { transform: translateX(110%); } }
+.small { font-size: 13px; color: var(--soft); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.switch { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; }
+.switch input { appearance: none; flex: none; width: 38px; height: 20px; margin: 0; border-radius: 10px; border: 1px solid var(--gold-lo); background: radial-gradient(circle at 9px 50%, var(--soft) 6px, transparent 6.6px) no-repeat, var(--black); cursor: pointer; transition: background-color .15s; }
+.switch input:checked { background: radial-gradient(circle at 27px 50%, var(--gold-hi) 6px, transparent 6.6px) no-repeat, var(--red); }
+
+.bar { position: relative; z-index: 2; display: flex; align-items: center; height: 40px; padding-left: 18px; }
+.bar-name { flex: 1; align-self: stretch; display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px; }
+.bar-name b { font: 800 16px Mincho, serif; color: var(--gold); }
+.bar-text { height: 100%; padding: 0 14px; color: var(--soft); font-size: 13px; }
+.bar-text:hover { color: var(--gold-hi); }
+.bar-win { display: flex; height: 100%; }
+.bar-win button { width: 46px; display: grid; place-items: center; color: var(--soft); }
+.bar-win button:hover { background: #ffffff14; color: var(--ink); }
+.bar-win button#win-close:hover { background: var(--red); color: #fff; }
+.bar-win svg { width: 10px; height: 10px; fill: none; stroke: currentColor; }
+.bar :focus-visible { outline-offset: -3px; }
+
+/* The lid: two halves of lacquer that part when Seikatsu opens. Clicks pass through it. */
+#lid { position: fixed; inset: 0; z-index: 9; pointer-events: none; display: none; }
+.opening #lid { display: block; }
+#lid i { position: absolute; top: 0; bottom: 0; width: 50.1%; background: linear-gradient(180deg, #1d1110, #0a0606 45%, #120a0a); animation: part-l .62s .3s cubic-bezier(.7, 0, .2, 1) forwards; }
+#lid i:first-child { left: 0; border-right: 1px solid var(--gold); box-shadow: inset -34px 0 44px -22px #c22a20aa; }
+#lid i:nth-child(2) { right: 0; border-left: 1px solid var(--gold); box-shadow: inset 34px 0 44px -22px #c22a20aa; animation-name: part-r; }
+#lid-crest { position: absolute; left: 50%; top: 50%; width: 210px; height: 210px; margin: -105px; animation: seal .62s cubic-bezier(.5, 0, .7, 1) forwards; }
+@keyframes part-l { to { transform: translateX(-103%); } }
+@keyframes part-r { to { transform: translateX(103%); } }
+@keyframes seal { 0% { opacity: 0; transform: scale(.86); } 35% { opacity: 1; transform: none; } 55% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.35) rotate(24deg); } }
+
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }

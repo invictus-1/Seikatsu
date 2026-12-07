@@ -1,0 +1,88 @@
+main { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(300px, 30%) minmax(0, 1fr); height: calc(100% - 40px); }
+
+#side { position: relative; padding: 0 28px 26px 34px; }
+#suite, #detail { height: 100%; display: flex; flex-direction: column; animation: rise .32s var(--ease); }
+#suite { align-items: center; justify-content: center; text-align: center; gap: 10px; padding-bottom: 24px; }
+#crest { width: min(100%, 300px, 44vh); aspect-ratio: 1; margin-bottom: 14px; border-radius: 50%; transition: transform .25s var(--ease); }
+#crest:hover { transform: scale(1.025); }
+#crest:active { transform: scale(.985); }
+#suite h1 { font-size: 30px; }
+#subline { color: var(--soft); max-width: 30ch; min-height: 42px; }
+#main-act { min-width: 216px; height: 48px; font-size: 16px; }
+#suite .quiet { border-color: transparent; background: none; height: 34px; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+/* The crest: one petal for each app */
+.crest { display: block; width: 100%; height: 100%; overflow: visible; }
+.crest .petals { transform-origin: 0 0; }
+.checking .crest .petals { animation: turn 2.4s linear infinite; }
+.crest .petal { fill: #180e0d; stroke: #6b4a26; stroke-width: 1.1; transition: fill .4s, stroke .4s; }
+.crest .petal.have { fill: url(#leaf); stroke: #fff0bd; stroke-width: .6; }
+.crest .petal.update { fill: url(#shu); stroke: #ffb39f; stroke-width: .9; }
+.crest .petal.lit { stroke: #fff; stroke-width: 2.2; }
+.crest text { font: 800 46px Mincho, serif; fill: url(#leaf); text-anchor: middle; }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+/* One app, in place of the crest */
+#detail .row .gold { flex: 1 0 100%; }
+#detail .row .quiet { flex: 1; }
+#detail { gap: 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-lo) transparent; padding-right: 6px; }
+#detail .back { align-self: flex-start; color: var(--soft); height: 32px; }
+#detail .back:hover { color: var(--gold-hi); }
+#detail .big { font: 800 104px/1.1 Mincho, serif; letter-spacing: -.02em; margin-top: auto; }
+#detail h1 { font-size: 32px; }
+#detail .english { color: var(--gold); font-size: 17px; font-weight: 500; margin-top: 2px; }
+#detail .about { color: var(--ink); }
+#detail .warn { color: #ffb9a6; font-size: 13px; padding: 9px 12px; border: 1px solid var(--red-lo); background: #5e100d40; border-radius: 3px; }
+#detail .notes { white-space: pre-line; user-select: text; cursor: text; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+#detail details { border-top: 1px solid var(--edge); padding-top: 10px; margin-bottom: auto; }
+#detail summary { cursor: pointer; color: var(--gold); font-weight: 500; }
+#detail details[open] summary { margin-bottom: 8px; }
+#detail .links { display: flex; gap: 20px; }
+#detail .links button { color: var(--soft); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 4px; min-height: 30px; }
+#detail .links button:hover { color: var(--gold-hi); text-decoration-color: currentColor; }
+
+/* The tray of lacquer tiles */
+#grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(130px, 1fr); gap: 12px; padding: 6px 26px 26px 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-lo) transparent; perspective: 1400px; }
+.tile { position: relative; display: grid; grid-template-rows: 1fr auto; text-align: left; padding: 14px 16px 13px; border-radius: 4px; overflow: hidden; border: 1px solid var(--edge); background: linear-gradient(168deg, #231413 0%, #120a0a 46%, #0c0707 100%); box-shadow: inset 0 1px 0 #ffffff12, 0 8px 20px #0007; transition: transform .16s var(--ease), border-color .16s; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); animation: lay .42s var(--ease) backwards; animation-delay: calc(var(--i) * 24ms + var(--wait, 0ms)); }
+.tile::before { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(210px circle at var(--mx, 50%) var(--my, 50%), #ffe2a22e, transparent 70%); transition: opacity .2s; }
+.tile:hover::before, .tile:focus-visible::before { opacity: 1; }
+.tile:hover { border-color: var(--gold-lo); }
+.tile.wide { grid-column: span 2; }
+.tile.have { border-color: #6d4c25; }
+.tile.shown { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold), 0 8px 20px #0007; }
+.tile.update { border-color: var(--red); background: linear-gradient(168deg, #5f1511 0%, #340b09 46%, #1c0706 100%); }
+.tile.picked { border-color: var(--gold-hi); box-shadow: inset 0 0 0 1px var(--gold), inset 0 0 44px #e2b65926; }
+@keyframes lay { from { opacity: 0; transform: translateY(18px) rotateX(-14deg); } }
+
+/* The kanji is the progress bar: gold rises through it */
+.tile .kanji { font: 800 clamp(46px, 5.1vw, 76px)/1.2 Mincho, serif; padding-bottom: .06em; letter-spacing: -.02em; white-space: nowrap; align-self: center; background: linear-gradient(0deg, transparent 50%, #33211c 50%) 0 calc(var(--fill, 0) * 100%) / 100% 200%, var(--leaf); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: .6px #7a5730; transition: background-position .28s linear; }
+.tile.have .kanji { --fill: 1; -webkit-text-stroke-color: transparent; }
+.tile.working .kanji { --fill: var(--pct, 0); }
+.tile.installing .kanji { animation: glow 1.3s ease-in-out infinite alternate; }
+@keyframes glow { to { filter: brightness(1.45) drop-shadow(0 0 12px #e2b65988); } }
+.tile .icon { position: absolute; right: 13px; top: 13px; width: 34px; height: 34px; border-radius: 8px; }
+.tile:not(.have) .icon { filter: saturate(.55) brightness(.75); }
+.tile:not(.have):hover .icon, .tile.picked .icon, .tile.working .icon { filter: none; }
+.tile .who { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; }
+.tile .name { font: 800 18px/1.3 Mincho, serif; }
+.tile .english { grid-column: 1; color: var(--soft); font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .state { grid-column: 2; grid-row: 1 / 3; align-self: end; font-size: 13px; color: var(--soft); white-space: nowrap; }
+.tile.have .english { color: #dcc79f; }
+.tile.update .state, .tile.picked .state, .tile.working .state { color: var(--gold-hi); font-weight: 600; }
+.tile.failed .state { color: #ff9d88; font-weight: 600; }
+.tile.done-now::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, #fff2c499 50%, transparent 62%); animation: sweep .8s var(--ease) forwards; }
+@keyframes sweep { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+
+#toast { position: fixed; z-index: 5; right: 26px; bottom: 26px; max-width: 440px; padding: 12px 18px; border: 1px solid var(--gold-lo); border-radius: 3px; background: #1d100ff5; box-shadow: 0 12px 34px #000b; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .18s, transform .18s var(--ease); }
+#toast.on { opacity: 1; transform: none; }
+
+dialog { width: 420px; padding: 26px 28px; color: var(--ink); background: linear-gradient(168deg, #2a1412, #120a0a 60%); border: 1px solid var(--gold-lo); border-radius: 4px; box-shadow: 0 26px 80px #000d; }
+dialog[open] { animation: rise .2s var(--ease); }
+dialog::backdrop { background: #050202b3; }
+dialog h2 { font-size: 24px; margin-bottom: 12px; }
+dialog .small { margin: 14px 0 18px; }
+dialog .row { justify-content: flex-end; }
+
+@media (min-width: 1500px) { #grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile .kanji { font-size: 84px; } }
+@media (max-height: 700px) { #detail .big { font-size: 76px; } }

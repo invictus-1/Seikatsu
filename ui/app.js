@@ -1,0 +1,363 @@
+import { crest, dust, still } from './lacquer.js';
+
+// In a plain browser (npm-free design work and the README's pictures) dev/mock.js stands in for Rust.
+const T = window.__TAURI__ ?? (await import('../dev/mock.js')).default;
+const call = T.core.invoke;
+const win = T.window.getCurrentWindow();
+const $ = (id) => document.getElementById(id);
+const make = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
+
+let view = { apps: [], prefs: {} };
+let shown = null; // the app whose page is open
+let checking = false;
+const picked = new Set(); // to install
+const jobs = new Map(); // id → {phase, pct, error}
+const gold = dust($('dust'));
+
+const WORKING = ['queued', 'downloading', 'checking', 'ready', 'installing'];
+const working = (id) => WORKING.includes(jobs.get(id)?.phase);
+const updates = () => view.apps.filter((a) => a.update);
+const mb = (n) => (n ? `${Math.max(1, Math.round(n / 1048576))} MB` : '');
+const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('on');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => $('toast').classList.remove('on'), 5200);
+}
+const attempt = (p) => Promise.resolve(p).catch((e) => toast(String(e)));
+
+/** What a tile says on its right. */
+function state(a) {
+  const j = jobs.get(a.id);
+  switch (j?.phase) {
+    case 'queued': return 'Waiting';
+    case 'downloading': return `${Math.round(j.pct * 100)}%`;
+    case 'checking': return 'Checking';
+    case 'ready': return 'Next';
+    case 'installing': return a.here ? 'Updating' : 'Installing';
+    case 'open': return 'Close it first';
+    case 'failed': return 'Failed';
+  }
+  if (a.update) return 'Update';
+  if (a.here) return a.installed ?? 'Installed';
+  return picked.has(a.id) ? 'Selected' : mb(a.size);
+}
+
+function paintTile(a) {
+  const t = document.querySelector(`.tile[data-id="${a.id}"]`);
+  if (!t) return;
+  const j = jobs.get(a.id);
+  t.classList.toggle('have', a.here && !working(a.id));
+  t.classList.toggle('update', a.update);
+  t.classList.toggle('picked', picked.has(a.id));
+  t.classList.toggle('shown', shown === a.id);
+  t.classList.toggle('working', working(a.id));
+  t.classList.toggle('installing', j?.phase === 'installing');
+  t.classList.toggle('failed', j?.phase === 'failed' || j?.phase === 'open');
+  t.style.setProperty('--pct', j?.pct ?? 0);
+  t.querySelector('.state').textContent = state(a);
+  t.setAttribute('aria-label', `${a.name}, ${a.english}. ${a.here ? `Installed. ${state(a)}` : state(a)}`);
+}
+
+function buildGrid() {
+  const have = [...document.querySelectorAll('.tile')].map((t) => t.dataset.id).join();
+  if (have === view.apps.map((a) => a.id).join()) return;
+  $('grid').replaceChildren(...view.apps.map((a, i) => {
+    const t = make('button', 'tile');
+    t.dataset.id = a.id;
+    t.style.setProperty('--i', i);
+    const icon = Object.assign(make('img', 'icon'), { src: `icons/${a.id}.png`, alt: '', draggable: false });
+    const who = make('span', 'who');
+    who.append(make('span', 'name', a.name), make('span', 'english', a.english), make('span', 'state'));
+    const kanji = make('span', 'kanji', a.kanji);
+    kanji.lang = 'ja';
+    t.append(kanji, icon, who);
+    return t;
+  }));
+  fillRow();
+}
+
+/** Whatever the number of apps, the tray has no holes: the first tile takes two places, then the last ones. */
+function fillRow() {
+  const tiles = [...document.querySelectorAll('.tile')], n = tiles.length, c = innerWidth >= 1500 ? 4 : 3;
+  const holes = (c - (n % c)) % c;
+  tiles.forEach((t, i) => t.classList.toggle('wide', [0, n - 1, n - 2].slice(0, holes).includes(i)));
+}
+addEventListener('resize', fillRow);
+
+function paintSuite() {
+  const run = view.apps.filter((a) => working(a.id));
+  const up = updates(), have = view.apps.filter((a) => a.here).length;
+  $('crest').innerHTML = crest(view.apps.map((a) => (a.update ? 'update' : a.here ? 'have' : '')));
+  $('crest').classList.toggle('checking', checking);
+  const act = $('main-act');
+  act.disabled = run.length > 0;
+  act.hidden = false;
+  let head, sub;
+  if (run.length) {
+    const now = run.find((a) => jobs.get(a.id).phase === 'installing');
+    head = now ? `${now.here ? 'Updating' : 'Installing'} ${now.name}` : `Fetching ${plural(run.length, 'app')}`;
+    sub = now ? (now.here ? 'This takes a moment.' : `Follow ${now.name}'s setup. The next one starts when it closes.`) : 'Every download is checked before it runs.';
+    act.textContent = `${run.length} to go`;
+  } else if (picked.size) {
+    const size = view.apps.filter((a) => picked.has(a.id)).reduce((n, a) => n + a.size, 0);
+    head = `${plural(picked.size, 'app')} selected`;
+    sub = `${mb(size)} to download. Their setups open one by one.`;
+    act.textContent = `Install ${plural(picked.size, 'app')}`;
+  } else if (up.length) {
+    head = `${plural(up.length, 'update')} ready`;
+    sub = up.map((a) => a.name).join(', ');
+    act.textContent = up.length === 1 ? `Update ${up[0].name}` : 'Update all';
+  } else if (have === view.apps.length) {
+    head = 'The set is complete';
+    sub = `All ${have} apps are here and up to date.`;
+    act.hidden = true;
+  } else {
+    head = have ? 'Everything is up to date' : 'Choose your apps';
+    sub = have ? `${have} of ${view.apps.length} apps are here. Pick more from the tray.` : 'Pick any you like from the tray, or take the whole set.';
+    act.textContent = have ? 'Select the rest' : 'Select all';
+  }
+  $('headline').textContent = head;
+  $('subline').textContent = sub;
+  $('check').textContent = checking ? 'Checking' : view.hubUpdate ? `Update Seikatsu to ${view.hubUpdate}` : 'Check for updates';
+  $('check').disabled = checking;
+  $('check').hidden = run.length > 0;
+}
+
+/** Release notes as plain text, without their markdown marks. */
+const plain = (md) => md.replace(/\r/g, '').replace(/<[^>]+>/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^#+\s*/gm, '').replace(/^\s*[-*]\s+/gm, '• ').replace(/[*_`]{1,3}([^*_`\n]+)[*_`]{1,3}/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
+
+function paintDetail() {
+  const a = view.apps.find((x) => x.id === shown), box = $('detail');
+  $('suite').hidden = !!a;
+  box.hidden = !a;
+  if (!a) return;
+  const j = jobs.get(a.id), open = box.querySelector('details')?.open;
+  const btn = (cls, text, act) => { const b = make('button', cls, text); b.dataset.act = act; return b; };
+  const title = make('div');
+  title.append(make('h1', '', a.name), make('p', 'english', a.english));
+  const big = make('div', 'big leaf', a.kanji);
+  big.lang = 'ja';
+  const row = make('div', 'row'), links = make('div', 'links');
+  if (working(a.id)) row.append(...(j.phase === 'installing' ? [] : [btn('quiet', 'Cancel', 'cancel')]));
+  else if (j?.phase === 'open') row.append(btn('gold', `Close ${a.name} and update`, 'close'));
+  else if (a.update) row.append(btn('gold', `Update to ${a.latest}`, 'get'));
+  else if (!a.here) row.append(btn('gold', 'Install', 'get'));
+  if (a.here) row.append(btn(a.update || j?.phase === 'open' ? 'quiet' : 'gold', 'Open', 'open'), btn('quiet', 'Settings', 'settings'));
+  if (a.repo) links.append(btn('', 'GitHub page', 'page'));
+  if (a.removable && !working(a.id)) links.append(btn('', 'Uninstall', 'remove'));
+  box.replaceChildren(btn('back', '← All apps', 'back'), big, title, make('p', 'about', a.about));
+  if (j?.phase === 'failed') box.append(make('p', 'warn', j.error));
+  else if (j?.phase === 'open') box.append(make('p', 'warn', `${a.name} is open, so it wasn't updated. Anything unsaved will still be asked about.`));
+  else if (!a.here && a.note) box.append(make('p', 'warn', a.note));
+  box.append(row);
+  const facts = [a.here && a.installed && `Version ${a.installed}`, !a.here && a.latest && `Version ${a.latest}`, !a.here && mb(a.size), working(a.id) && state(a)].filter(Boolean);
+  if (facts.length) box.append(make('p', 'small', facts.join(', ')));
+  if (links.childNodes.length) box.append(links);
+  const d = make('details');
+  if (a.notes) {
+    d.open = !!open;
+    d.append(make('summary', '', `What's new in ${a.latest}`), make('p', 'notes', plain(a.notes)));
+  }
+  box.append(d);
+}
+
+function paint() {
+  buildGrid();
+  view.apps.forEach(paintTile);
+  paintSuite();
+  paintDetail();
+}
+
+async function refresh() {
+  view = await call('view');
+  for (const id of picked) if (view.apps.find((a) => a.id === id)?.here) picked.delete(id);
+  paint();
+}
+
+async function check(force) {
+  if (checking) return;
+  checking = true;
+  paintSuite();
+  const before = performance.now();
+  try {
+    await call('check', { force });
+    if (force) {
+      await new Promise((r) => setTimeout(r, Math.max(0, 600 - (performance.now() - before))));
+      view = await call('view');
+      if (!updates().length) toast('Everything you have is up to date.');
+    }
+  } catch (e) {
+    toast(String(e));
+  }
+  checking = false;
+  await refresh();
+}
+
+function get(ids) {
+  for (const id of ids) { jobs.set(id, { phase: 'queued', pct: 0 }); picked.delete(id); }
+  paint();
+  attempt(call('start', { ids }));
+}
+
+T.event.listen('job', async ({ payload: j }) => {
+  const was = jobs.get(j.id)?.phase;
+  const a = view.apps.find((x) => x.id === j.id);
+  if (j.id === 'seikatsu' && j.error) toast(j.error);
+  if (!a) return;
+  if (['done', 'skipped', 'cancelled'].includes(j.phase)) jobs.delete(j.id);
+  else jobs.set(j.id, j);
+  if (j.phase === was) { // only the gold has moved
+    paintTile(a);
+    const facts = shown === a.id && $('detail').querySelector('.small');
+    if (facts) facts.textContent = [a.here && a.installed && `Version ${a.installed}`, state(a)].filter(Boolean).join(', ');
+    return;
+  }
+  if (j.phase === 'failed') toast(`${a.name}: ${j.error}`);
+  if (j.phase === 'open') toast(`${a.name} is open. Close it to update.`);
+  await refresh();
+  if (j.phase === 'done') {
+    const t = document.querySelector(`.tile[data-id="${j.id}"]`);
+    t?.classList.add('done-now');
+    setTimeout(() => t?.classList.remove('done-now'), 900);
+    gold.burst(t);
+  }
+});
+
+function show(id) {
+  shown = id;
+  paint();
+  if (id) { $('detail').style.animation = 'none'; void $('detail').offsetWidth; $('detail').style.animation = ''; }
+}
+
+$('grid').addEventListener('click', (e) => {
+  const id = e.target.closest('.tile')?.dataset.id;
+  const a = view.apps.find((x) => x.id === id);
+  if (!a) return show(null);
+  // Something to install is picked with a click. Anything else opens its page.
+  if (!a.here && !jobs.has(id)) {
+    const add = !picked.has(id);
+    if (add) picked.add(id); else picked.delete(id);
+    if (add && a.note) toast(`${a.name}: ${a.note}`);
+    if (add) gold.burst(e.target.closest('.tile').querySelector('.kanji'));
+    return show(null);
+  }
+  show(shown === id ? null : id);
+});
+$('grid').addEventListener('contextmenu', (e) => {
+  const id = e.target.closest('.tile')?.dataset.id;
+  if (id) show(id);
+});
+$('grid').addEventListener('dblclick', (e) => {
+  const a = view.apps.find((x) => x.id === e.target.closest('.tile')?.dataset.id);
+  if (a?.here && !working(a.id)) attempt(call('open', { id: a.id, settings: false }));
+});
+$('grid').addEventListener('pointermove', (e) => {
+  const t = e.target.closest('.tile');
+  if (!t || document.documentElement.classList.contains('still')) return;
+  const r = t.getBoundingClientRect(), x = (e.clientX - r.x) / r.width, y = (e.clientY - r.y) / r.height;
+  for (const [k, v] of [['--mx', `${x * 100}%`], ['--my', `${y * 100}%`], ['--rx', `${(.5 - y) * 7}deg`], ['--ry', `${(x - .5) * 7}deg`]]) t.style.setProperty(k, v);
+});
+for (const [type, on] of [['pointerover', true], ['pointerout', false]]) {
+  $('grid').addEventListener(type, (e) => {
+    const t = e.target.closest('.tile');
+    if (!t) return;
+    if (!on && !t.contains(e.relatedTarget)) { t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg'); }
+    const i = view.apps.findIndex((a) => a.id === t.dataset.id);
+    $('crest').querySelector(`[data-i="${i}"]`)?.classList.toggle('lit', on);
+  });
+}
+
+$('detail').addEventListener('click', async (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act, id = shown;
+  const a = view.apps.find((x) => x.id === id);
+  if (act === 'back') show(null);
+  if (act === 'get') get([id]);
+  if (act === 'cancel') attempt(call('cancel', { id }));
+  if (act === 'page') attempt(call('page', { id }));
+  if (act === 'open') attempt(call('open', { id, settings: false }));
+  if (act === 'settings') {
+    attempt(call('open', { id, settings: true }));
+    if (!a.settings) toast(`Opening ${a.name}. Its settings are inside.`);
+  }
+  if (act === 'remove') { await attempt(call('remove', { id })); await refresh(); }
+  if (act === 'close') {
+    e.target.disabled = true;
+    const closed = await attempt(call('close_app', { id }));
+    if (closed) get([id]);
+    else { toast(`${a.name} is still open. It may be asking you something.`); paint(); }
+  }
+});
+
+$('main-act').addEventListener('click', () => {
+  if (picked.size) return get([...picked]);
+  if (updates().length) return get(updates().map((a) => a.id));
+  for (const a of view.apps) if (!a.here) picked.add(a.id);
+  paint();
+});
+$('check').addEventListener('click', () => (view.hubUpdate ? attempt(call('start', { ids: ['seikatsu'] })) : check(true)));
+$('crest').addEventListener('click', () => check(true));
+
+function applyPrefs() {
+  const move = view.prefs.motion && !still();
+  document.documentElement.classList.toggle('still', !move);
+  gold.set(move);
+}
+$('prefs-open').addEventListener('click', () => {
+  $('p-check').checked = view.prefs.checkOnOpen;
+  $('p-opening').checked = view.prefs.opening;
+  $('p-motion').checked = view.prefs.motion;
+  $('about-hub').textContent = `Seikatsu ${view.version}. It only talks to GitHub, to look for updates and download what you choose.`;
+  $('prefs').showModal();
+});
+$('prefs').addEventListener('change', () => {
+  Object.assign(view.prefs, { checkOnOpen: $('p-check').checked, opening: $('p-opening').checked, motion: $('p-motion').checked });
+  const { checkOnOpen, opening, motion } = view.prefs;
+  attempt(call('set_prefs', { checkOnOpen, opening, motion }));
+  applyPrefs();
+});
+$('prefs').addEventListener('click', (e) => { if (e.target === $('prefs')) $('prefs').close(); });
+$('prefs-close').addEventListener('click', () => $('prefs').close());
+$('hub-page').addEventListener('click', () => call('page', { id: 'seikatsu' }));
+
+$('win-min').addEventListener('click', () => win.minimize());
+$('win-max').addEventListener('click', () => win.toggleMaximize());
+let warned = false;
+$('win-close').addEventListener('click', async () => {
+  if (!warned && (await call('busy'))) { warned = true; return toast('Apps are still being installed. Close again to stop.'); }
+  win.close();
+});
+
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('prefs').open && shown) show(null);
+  if (e.key === 'F5') { e.preventDefault(); check(true); }
+  const at = document.activeElement?.closest?.('.tile');
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols(), ArrowDown: cols() }[e.key];
+  if (at && step) {
+    e.preventDefault();
+    const all = [...document.querySelectorAll('.tile')];
+    all[all.indexOf(at) + step]?.focus();
+  }
+});
+const cols = () => getComputedStyle($('grid')).gridTemplateColumns.split(' ').length;
+addEventListener('contextmenu', (e) => e.preventDefault());
+// An app may have been installed, removed or updated elsewhere meanwhile.
+addEventListener('focus', () => { if (view.apps.length && ![...jobs.keys()].some(working)) refresh(); });
+
+view = await call('view');
+applyPrefs();
+if (view.prefs.opening && view.prefs.motion && !still()) {
+  $('lid-crest').innerHTML = crest(view.apps.map(() => 'have'));
+  document.documentElement.style.setProperty('--wait', '420ms');
+  document.documentElement.classList.add('opening');
+  const done = () => document.documentElement.classList.remove('opening');
+  setTimeout(done, 950);
+  for (const e of ['pointerdown', 'keydown']) addEventListener(e, done, { once: true });
+}
+paint();
+await document.fonts.ready;
+await win.show();
+win.setFocus?.();
+if (view.prefs.checkOnOpen) check(false);

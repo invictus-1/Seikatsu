@@ -1,0 +1,394 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+//! Seikatsu 生活: installs, updates and opens every app in the suite.
+
+mod catalog;
+mod installed;
+mod jobs;
+mod releases;
+mod setup;
+mod webview2;
+
+use catalog::{App, APPS, HUB};
+use releases::Release;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+
+/// Answers from GitHub are kept this long, so opening Seikatsu often doesn't use up the 60
+/// questions an hour GitHub allows a PC.
+const FRESH: u64 = 60 * 60;
+/// "Check now" asks again at once, but not twice within this.
+const JUST_ASKED: u64 = 60;
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Prefs {
+    check_on_open: bool,
+    opening: bool,
+    motion: bool,
+    /// Where an app without a setup lives, by id.
+    paths: HashMap<String, String>,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Prefs { check_on_open: true, opening: true, motion: true, paths: HashMap::new() }
+    }
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct Known {
+    asked: u64,
+    releases: HashMap<String, Release>,
+}
+
+pub struct Hub {
+    prefs: Mutex<Prefs>,
+    known: Mutex<Known>,
+    queue: jobs::Queue,
+}
+
+/// SEIKATSU_DATA points Seikatsu at another folder, for tests.
+pub fn data_dir() -> PathBuf {
+    std::env::var_os("SEIKATSU_DATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Seikatsu"))
+}
+
+fn load<T: serde::de::DeserializeOwned + Default>(file: &str) -> T {
+    std::fs::read(data_dir().join(file)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+/// Written beside the old file first, so a crash never leaves half a file.
+fn save<T: Serialize>(file: &str, value: &T) {
+    let (dir, fresh) = (data_dir(), data_dir().join(format!("{file}.new")));
+    if std::fs::create_dir_all(&dir).is_ok() && serde_json::to_vec_pretty(value).is_ok_and(|b| std::fs::write(&fresh, b).is_ok()) {
+        let _ = std::fs::rename(fresh, dir.join(file));
+    }
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+impl Hub {
+    pub fn find(&self, app: &App) -> Option<installed::Found> {
+        let extra = self.prefs.lock().unwrap().paths.get(app.id).cloned();
+        installed::find(app, extra.as_deref())
+    }
+    pub fn remember(&self, id: &str, r: &Release) {
+        let mut known = self.known.lock().unwrap();
+        known.releases.insert(id.into(), r.clone());
+        save("releases.json", &*known);
+    }
+}
+
+#[derive(Serialize)]
+struct Card {
+    id: &'static str,
+    kanji: &'static str,
+    name: &'static str,
+    english: &'static str,
+    about: &'static str,
+    note: &'static str,
+    repo: Option<&'static str>,
+    installed: Option<String>,
+    here: bool,
+    removable: bool,
+    settings: bool,
+    latest: Option<String>,
+    update: bool,
+    size: u64,
+    notes: String,
+    date: String,
+}
+
+fn opens_settings(app: &App, version: Option<&str>) -> bool {
+    matches!((app.settings_since, version), (Some(since), Some(v)) if !releases::newer(since, v))
+}
+
+fn card(hub: &Hub, app: &'static App) -> Card {
+    let found = hub.find(app);
+    let version = found.as_ref().and_then(|f| f.version.clone());
+    let release = hub.known.lock().unwrap().releases.get(app.id).cloned();
+    Card {
+        id: app.id,
+        kanji: app.kanji,
+        name: app.name,
+        english: app.english,
+        about: app.about,
+        note: app.note,
+        repo: app.repo,
+        here: found.is_some(),
+        removable: found.as_ref().is_some_and(|f| f.uninstall.is_some()),
+        settings: opens_settings(app, version.as_deref()),
+        update: matches!((&release, &version), (Some(r), Some(v)) if releases::newer(&r.version, v)),
+        latest: release.as_ref().map(|r| r.version.clone()),
+        size: release.as_ref().map_or(0, |r| r.size),
+        notes: release.as_ref().map(|r| r.notes.clone()).unwrap_or_default(),
+        date: release.map(|r| r.date).unwrap_or_default(),
+        installed: version,
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct View {
+    version: &'static str,
+    hub_update: Option<String>,
+    asked: u64,
+    prefs: Prefs,
+    apps: Vec<Card>,
+}
+
+#[tauri::command(async)]
+fn view(hub: State<Hub>) -> View {
+    look(&hub)
+}
+
+fn look(hub: &Hub) -> View {
+    let (hub_update, asked) = {
+        let known = hub.known.lock().unwrap();
+        (known.releases.get(HUB.id).map(|r| r.version.clone()).filter(|v| releases::newer(v, env!("CARGO_PKG_VERSION"))), known.asked)
+    };
+    // Copied out first: a lock taken inside the View below would be held while `card` needs it.
+    let prefs = hub.prefs.lock().unwrap().clone();
+    View {
+        version: env!("CARGO_PKG_VERSION"),
+        hub_update,
+        asked,
+        prefs,
+        apps: APPS.iter().map(|a| card(hub, a)).filter(|c| c.here || c.repo.is_some()).collect(),
+    }
+}
+
+/// Asks GitHub for every app's newest release, all at once.
+#[tauri::command(async)]
+fn check(hub: State<Hub>, force: bool) -> Result<(), String> {
+    let age = now().abs_diff(hub.known.lock().unwrap().asked);
+    if age < if force { JUST_ASKED } else { FRESH } {
+        return Ok(());
+    }
+    let answers: Vec<(&App, Result<Release, String>)> = std::thread::scope(|s| {
+        let asks: Vec<_> = APPS.iter().chain([&HUB]).filter(|a| a.repo.is_some()).map(|a| (a, s.spawn(move || releases::latest(a)))).collect();
+        asks.into_iter().map(|(a, t)| (a, t.join().unwrap_or_else(|_| Err("Couldn't check.".into())))).collect()
+    });
+    let mut known = hub.known.lock().unwrap();
+    let (mut problem, mut any) = (None, false);
+    for (app, answer) in answers {
+        match answer {
+            Ok(r) => {
+                any = true;
+                known.releases.insert(app.id.into(), r);
+            }
+            Err(e) if app.id != HUB.id => problem = Some((app.name, e)),
+            Err(_) => {}
+        }
+    }
+    if any {
+        known.asked = now();
+        save("releases.json", &*known);
+    }
+    match problem {
+        Some((name, e)) if any => Err(format!("{name} couldn't be checked. {e}")),
+        Some((_, e)) => Err(e),
+        None => Ok(()),
+    }
+}
+
+#[tauri::command]
+fn start(app: AppHandle, ids: Vec<String>) {
+    jobs::start(app, ids);
+}
+
+#[tauri::command]
+fn cancel(hub: State<Hub>, id: String) {
+    hub.queue.cancel(&id);
+}
+
+#[tauri::command]
+fn busy(hub: State<Hub>) -> bool {
+    hub.queue.is_busy()
+}
+
+fn get(hub: &Hub, id: &str) -> Result<(&'static App, installed::Found), String> {
+    let app = catalog::find(id).ok_or("Unknown app.")?;
+    Ok((app, hub.find(app).ok_or_else(|| format!("{} isn't installed any more.", app.name))?))
+}
+
+#[tauri::command(async)]
+fn open(hub: State<Hub>, id: String, settings: bool) -> Result<(), String> {
+    let (app, found) = get(&hub, &id)?;
+    let mut run = Command::new(&found.exe);
+    if let Some(dir) = found.exe.parent() {
+        run.current_dir(dir);
+    }
+    if settings && opens_settings(app, found.version.as_deref()) {
+        run.arg("--settings");
+    }
+    run.spawn().map(|_| ()).map_err(|e| format!("Couldn't open {}. {e}", app.name))
+}
+
+/// Closes an open app the polite way. `false`: it is still open, perhaps asking about unsaved work.
+#[tauri::command(async)]
+fn close_app(hub: State<Hub>, id: String) -> Result<bool, String> {
+    let (app, found) = get(&hub, &id)?;
+    match app.quit {
+        Some(quit) => {
+            let _ = Command::new(&found.exe).arg(quit).spawn();
+        }
+        None => installed::ask_to_close(&installed::running(&found.exe)),
+    }
+    for _ in 0..40 {
+        if installed::running(&found.exe).is_empty() {
+            return Ok(true);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    Ok(false)
+}
+
+#[tauri::command(async)]
+fn remove(hub: State<Hub>, id: String) -> Result<(), String> {
+    let (app, found) = get(&hub, &id)?;
+    let (exe, args) = found.uninstall.as_deref().and_then(installed::split_command).ok_or("Windows has no uninstaller for this app.")?;
+    Command::new(exe).raw_arg(args).status().map(|_| ()).map_err(|e| format!("Couldn't open {}'s uninstaller. {e}", app.name))
+}
+
+/// Opens an app's GitHub page. Only pages from the catalog, never a link from the window.
+#[tauri::command]
+fn page(id: String) {
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    if let Some(repo) = catalog::find(&id).and_then(|a| a.repo) {
+        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (verb, url) = (wide("open"), wide(&format!("https://github.com/{repo}")));
+        unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), url.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
+    }
+}
+
+#[tauri::command]
+fn set_prefs(hub: State<Hub>, check_on_open: bool, opening: bool, motion: bool) {
+    let mut p = hub.prefs.lock().unwrap();
+    (p.check_on_open, p.opening, p.motion) = (check_on_open, opening, motion);
+    save("settings.json", &*p);
+}
+
+#[derive(Serialize)]
+struct SetupInfo {
+    mode: setup::Mode,
+    version: &'static str,
+    existing: bool,
+    desktop: bool,
+    dir: String,
+}
+
+#[tauri::command]
+fn setup_info(mode: State<setup::Mode>) -> SetupInfo {
+    let existing = setup::existing();
+    SetupInfo { mode: *mode, version: env!("CARGO_PKG_VERSION"), existing, desktop: !existing || setup::has_desktop_link(), dir: setup::dir().display().to_string() }
+}
+
+#[tauri::command(async)]
+fn setup_run(mode: State<setup::Mode>, desktop: bool) -> Result<(), String> {
+    match *mode {
+        setup::Mode::Hub => Err("This copy isn't a setup.".into()),
+        setup::Mode::Uninstall => {
+            setup::uninstall();
+            Ok(())
+        }
+        _ => setup::install(desktop),
+    }
+}
+
+#[tauri::command]
+fn setup_launch(app: AppHandle) -> Result<(), String> {
+    setup::launch()?;
+    app.exit(0);
+    Ok(())
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mode = setup::mode(&args, &std::env::current_exe().unwrap_or_default());
+    if !webview2::ensure("Seikatsu", false) {
+        std::process::exit(1);
+    }
+    let is_hub = mode == setup::Mode::Hub;
+    let mut builder = tauri::Builder::default();
+    if is_hub {
+        if std::env::var_os("SEIKATSU_DATA").is_none() {
+            // Must come first: a second start brings the open window forward instead.
+            builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+            }));
+        }
+        // Setups left behind by a crash.
+        std::thread::spawn(|| {
+            let old = std::fs::read_dir(data_dir().join("downloads")).into_iter().flatten().flatten();
+            for d in old.filter(|d| d.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() > 86_400))) {
+                let _ = std::fs::remove_dir_all(d.path());
+            }
+        });
+    }
+    builder
+        .manage(Hub { prefs: Mutex::new(load("settings.json")), known: Mutex::new(load("releases.json")), queue: Default::default() })
+        .manage(mode)
+        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, remove, page, set_prefs, setup_info, setup_run, setup_launch])
+        .setup(move |app| {
+            let (url, title, w, h) = match mode {
+                setup::Mode::Hub => ("index.html", "Seikatsu", 1200.0, 780.0),
+                setup::Mode::Uninstall => ("setup.html", "Uninstall Seikatsu", 860.0, 540.0),
+                _ => ("setup.html", "Seikatsu Setup", 860.0, 540.0),
+            };
+            let data = if is_hub { data_dir().join("webview") } else { std::env::temp_dir().join("seikatsu-setup-webview") };
+            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(url.into()))
+                .title(title)
+                .inner_size(w, h)
+                .resizable(is_hub)
+                .maximizable(is_hub)
+                .decorations(false)
+                .shadow(true)
+                .center()
+                .visible(false)
+                .background_color(tauri::window::Color(10, 6, 6, 255))
+                .data_directory(data);
+            if is_hub {
+                window = window.min_inner_size(980.0, 660.0);
+            }
+            window.build()?;
+            // The page shows the window once it has painted; this is the fallback.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(2000));
+                if let Some(w) = handle.get_webview_window("main") {
+                    let _ = w.show();
+                }
+            });
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("Seikatsu couldn't start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_view_is_built_without_waiting_for_itself() {
+        let (send, got) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut hub = Hub { prefs: Default::default(), known: Default::default(), queue: Default::default() };
+            hub.known.get_mut().unwrap().releases.insert("doga".into(), Release { version: "999.0.0".into(), ..Default::default() });
+            let _ = send.send(look(&hub).apps.iter().filter(|a| a.repo.is_some()).count());
+        });
+        let listed = got.recv_timeout(Duration::from_secs(20)).expect("look() hung");
+        assert_eq!(listed, APPS.iter().filter(|a| a.repo.is_some()).count());
+    }
+}

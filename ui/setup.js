@@ -1,0 +1,78 @@
+import { crest, dust, still } from './lacquer.js';
+
+const T = window.__TAURI__ ?? (await import('../dev/mock.js')).default;
+const call = T.core.invoke;
+const win = T.window.getCurrentWindow();
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const info = await call('setup_info');
+const removing = info.mode === 'uninstall';
+const move = !still();
+const gold = dust($('dust'));
+gold.set(move);
+document.documentElement.classList.toggle('still', !move);
+
+const PETALS = 12;
+$('crest').innerHTML = crest(Array(PETALS).fill(removing ? 'have' : ''));
+const petals = [...document.querySelectorAll('#crest .petal')];
+/** Turns the petals gold, or dark again, one after another. */
+async function bloom(have) {
+  for (const p of petals) { p.classList.toggle('have', have); if (move) await wait(75); }
+}
+
+function say(title, text, go) {
+  $('title').textContent = title;
+  $('text').textContent = text;
+  $('go').hidden = !go;
+  $('go').textContent = go ?? '';
+}
+let step = 'start', busy = false;
+
+$('bar-name').textContent = removing ? 'Uninstall Seikatsu' : `Seikatsu ${info.version}`;
+$('desktop').checked = info.desktop;
+$('desk').hidden = removing || info.mode === 'update';
+$('no').hidden = !removing;
+$('where').textContent = removing ? '' : info.dir;
+if (removing) say('Remove Seikatsu?', 'Your apps stay installed, with everything in them.', 'Remove');
+else if (info.existing) say('Update Seikatsu', 'Your apps and preferences stay as they are.', 'Update');
+else say('Seikatsu', 'Every app in the suite, installed and kept up to date from one place.', 'Install');
+
+async function go() {
+  if (busy) return;
+  if (step === 'done') return removing ? win.close() : call('setup_launch').catch((e) => say('Seikatsu', String(e), 'Try again'));
+  busy = true;
+  $('desk').hidden = true;
+  $('no').hidden = true;
+  say(removing ? 'Removing Seikatsu' : 'Installing Seikatsu', removing ? 'One moment.' : 'This takes a second or two.');
+  try {
+    await Promise.all([call('setup_run', { desktop: $('desktop').checked }), bloom(!removing)]);
+    step = 'done';
+    document.body.classList.add('bloomed');
+    if (!removing) gold.burst($('crest'));
+    if (removing) say('Seikatsu is gone', 'Your apps are still here.', 'Close');
+    else say('Seikatsu is ready', 'Open it and choose your apps.', 'Open Seikatsu');
+  } catch (e) {
+    step = 'start';
+    await bloom(removing);
+    say("That didn't work", String(e), 'Try again');
+  }
+  busy = false;
+  $('go').focus({ focusVisible: false });
+}
+
+$('go').addEventListener('click', go);
+$('no').addEventListener('click', () => win.close());
+$('win-close').addEventListener('click', () => { if (!busy) win.close(); });
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+if (move && info.mode !== 'update') {
+  $('lid-crest').innerHTML = crest(Array(PETALS).fill('have'));
+  document.documentElement.style.setProperty('--wait', '460ms');
+  document.documentElement.classList.add('opening');
+  setTimeout(() => document.documentElement.classList.remove('opening'), 950);
+}
+await document.fonts.ready;
+await win.show();
+// Started by Seikatsu itself: update, then open the new version.
+if (info.mode === 'update') { await go(); if (step === 'done') { await wait(500); go(); } }

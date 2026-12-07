@@ -1,0 +1,143 @@
+//! Every app in the suite: what it is, where its releases are and how its setup behaves.
+
+/// How a release proves it came from the app's own signing key, on top of GitHub's SHA-256.
+#[derive(Clone, Copy)]
+pub enum Signed {
+    /// Only GitHub's SHA-256 (the app has no signing key yet).
+    No,
+    /// `tauri signer sign`: a minisign signature, base64.
+    Minisign(&'static str),
+    /// Dōga's own: ECDSA P-256 over SHA-256, in Windows CNG's layout.
+    Ecdsa(&'static [u8]),
+}
+
+pub struct App {
+    pub id: &'static str,
+    pub kanji: &'static str,
+    pub name: &'static str,
+    /// What it is, in plain English. Shown under the name everywhere.
+    pub english: &'static str,
+    pub about: &'static str,
+    /// `None`: no public releases, so it is only listed where it is already installed.
+    pub repo: Option<&'static str>,
+    /// The setup's file name in a release starts with this (and never contains "offline").
+    pub asset: &'static str,
+    pub exe: &'static str,
+    /// Its key under ...\CurrentVersion\Uninstall.
+    pub key: &'static str,
+    /// Usual folders, under %LOCALAPPDATA% (or %ProgramFiles% when `admin`).
+    pub dirs: &'static [&'static str],
+    /// Makes the setup update without asking. Empty: its window opens as usual.
+    pub update: &'static [&'static str],
+    /// Asks a running copy to save and quit, for apps that live in the tray.
+    pub quit: Option<&'static str>,
+    /// Its setup closes the app by itself.
+    pub closes_itself: bool,
+    pub admin: bool,
+    /// The first version that understands `--settings`.
+    pub settings_since: Option<&'static str>,
+    /// Shown before installing.
+    pub note: &'static str,
+    pub signed: Signed,
+}
+
+const BASE: App = App {
+    id: "", kanji: "", name: "", english: "", about: "", repo: None, asset: "", exe: "", key: "", dirs: &[], update: &[],
+    quit: None, closes_itself: false, admin: false, settings_since: None, note: "", signed: Signed::No,
+};
+
+pub const APPS: &[App] = &[
+    App {
+        id: "hizou", kanji: "秘蔵", name: "Hizou", english: "Image & Video Library",
+        about: "All your pictures and videos in one private place. It tags them, finds duplicates and remembers what you watched.",
+        repo: Some("invictus-1/Hizou"), asset: "Hizou-Setup-", exe: "Hizou.exe", key: "Hizou", dirs: &[r"Programs\Hizou"], update: &["--silent"],
+        signed: Signed::Minisign("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEREMjMzQUQwNkFENzc5QzAKUldUQWVkZHEwRG9qM2JVUElSd0g3TTI1ZG5nVEptS1Npc2tsQWFwbk15M2JFSS9SbjZ4MDByZGMK"),
+        ..BASE
+    },
+    App {
+        id: "tasogare", kanji: "黄昏", name: "Tasogare", english: "AI Writing Studio",
+        about: "Write long stories and text adventures with Claude or any other model, side by side, on your own PC.",
+        repo: Some("invictus-1/Tasogare"), asset: "Tasogare-Setup-", exe: "Tasogare.exe", key: "43b1e405-b21c-5bff-a76f-c9c5e9fa88c1",
+        dirs: &[r"Programs\Twilight", r"Programs\Tasogare"], update: &["/S", "--updated"],
+        ..BASE
+    },
+    App {
+        id: "doga", kanji: "動画", name: "Dōga", english: "Video Player",
+        about: "Plays a video exactly as it was made, with instant seeking previews and your whole series lined up.",
+        repo: Some("invictus-1/Doga"), asset: "Doga-Setup-", exe: "doga.exe", key: "Doga", dirs: &[r"Programs\Doga"], update: &["--update"],
+        signed: Signed::Ecdsa(include_bytes!("../doga.pub")),
+        ..BASE
+    },
+    App {
+        id: "ongaku", kanji: "音楽", name: "Ongaku", english: "Music & Audiobook Player",
+        about: "Gapless, bit-perfect music with synced lyrics, audiobooks and twelve themes that move.",
+        repo: Some("invictus-1/Ongaku"), asset: "Ongaku-Setup", exe: "Ongaku.exe", key: "Ongaku", dirs: &[r"Programs\Ongaku"],
+        ..BASE
+    },
+    App {
+        id: "kanade", kanji: "奏", name: "Kanade", english: "Piano Learning",
+        about: "Learn any song with falling notes on a real concert grand. It waits for you and scores your playing.",
+        repo: Some("invictus-1/Kanade"), asset: "Kanade.Setup.", exe: "kanade.exe", key: "Kanade", dirs: &[r"Programs\Kanade"], update: &["--update"],
+        note: "Its setup downloads the pianos, about 1.5 GB.",
+        ..BASE
+    },
+    App {
+        id: "gazou", kanji: "画像", name: "Gazou", english: "Image Viewer",
+        about: "Double-click a photo and it is there. Crop, rotate, mark up and sort through a shoot.",
+        repo: Some("invictus-1/gazou"), asset: "Gazou-Setup-", exe: "Gazou.exe", key: "Gazou", dirs: &[r"Programs\Gazou"], update: &["--silent"],
+        signed: Signed::Minisign("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyRjg1NDZEQzQ5OTVCMkQKUldRdFc1bkViVlQ0MG9XWlJGclp4Q2I2Y3NzdVc1a2tDVGNONzBRR2tVUWRTTVIrcEluVVZ4dEwK"),
+        ..BASE
+    },
+    App {
+        id: "shorui", kanji: "書類", name: "Shorui", english: "PDF Reader & Editor",
+        about: "Opens a PDF in an instant. Search it, highlight it, draw on it and rearrange its pages.",
+        repo: Some("invictus-1/Shorui"), asset: "Shorui-Setup-", exe: "shorui.exe", key: "Shorui", dirs: &[r"Programs\Shorui"], update: &["--silent"],
+        ..BASE
+    },
+    App {
+        id: "shoko", kanji: "書庫", name: "Shoko", english: "File Archiver",
+        about: "Opens and makes zip, 7z and more, using every core your PC has.",
+        repo: Some("invictus-1/Shoko"), asset: "Shoko-Setup", exe: "Shoko.exe", key: "Shoko", dirs: &[r"Programs\Shoko"], update: &["--quiet"],
+        ..BASE
+    },
+    App {
+        id: "katsudo", kanji: "活動", name: "Katsudō", english: "Activity Tracker",
+        about: "See where your days go: apps, keys, clicks and games, in retro eras. Nothing leaves your PC.",
+        repo: Some("invictus-1/Katsudo"), asset: "Katsudo-Setup-", exe: "katsudo.exe", key: "Katsudo", dirs: &["Katsudo", r"Programs\Katsudo"],
+        quit: Some("--quit"), closes_itself: true,
+        signed: Signed::Minisign("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVFNzRGOUYyQjAzOTgwMjAKUldRZ2dEbXc4dmwwWHV2cjJRNEp2SVVCcy9ML1plMW1HWjR4My90RG1zSm5xQ3hWRjJRWDUxY04K"),
+        ..BASE
+    },
+    App {
+        id: "saihai", kanji: "采配", name: "Saihai", english: "Task Manager",
+        about: "See what is slowing your PC down, and end it. It can take Windows Task Manager's place.",
+        repo: Some("invictus-1/Saihai"), asset: "Saihai-Setup", exe: "saihai.exe", key: "Saihai", dirs: &["Saihai"], update: &["--quiet"],
+        closes_itself: true, admin: true,
+        note: "Windows will ask for an administrator. It is new and unsigned, so an antivirus may object.",
+        ..BASE
+    },
+    App {
+        id: "kura", kanji: "蔵", name: "Kura", english: "Game Shelf",
+        about: "A shelf for games from outside Steam, with covers, play counts and a picture viewer.",
+        exe: "kura.exe", key: "Kura", dirs: &["Kura", r"Programs\Kura"],
+        ..BASE
+    },
+    App {
+        id: "tenki", kanji: "天気", name: "Tenki", english: "Weather",
+        about: "Up to ten forecast models blended into one, with how closely they agree.",
+        exe: "tenki.exe", key: "Tenki", dirs: &["Tenki", r"Programs\Tenki"], quit: Some("--quit"),
+        ..BASE
+    },
+];
+
+/// Seikatsu itself, for its own updates.
+pub const HUB: App = App {
+    id: "seikatsu", kanji: "生活", name: "Seikatsu", english: "App Suite", repo: Some("invictus-1/Seikatsu"), asset: "Seikatsu-Setup-",
+    exe: "Seikatsu.exe", key: "Seikatsu", dirs: &[r"Programs\Seikatsu"], update: &["--update"], closes_itself: true,
+    signed: Signed::Minisign("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhEQjg3RkQwODg3RjVBRUYKUldUdlduK0kwSCs0alUwQUs4a1FsbHlJcU1VUVJYZy9RTDJqd3hoNExDZEg3SkRJeEVSb1JYeUwK"),
+    ..BASE
+};
+
+pub fn find(id: &str) -> Option<&'static App> {
+    APPS.iter().chain(std::iter::once(&HUB)).find(|a| a.id == id)
+}

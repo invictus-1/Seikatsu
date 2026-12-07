@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Seikatsu</title>
+<link rel="stylesheet" href="lacquer.css">
+<link rel="stylesheet" href="hub.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<canvas id="dust" aria-hidden="true"></canvas>
+
+<header class="bar" data-tauri-drag-region>
+  <span class="bar-name" data-tauri-drag-region><b>生活</b> Seikatsu</span>
+  <button id="prefs-open" class="bar-text" aria-haspopup="dialog">Preferences</button>
+  <div class="bar-win">
+    <button id="win-min" aria-label="Minimize"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button>
+    <button id="win-max" aria-label="Maximize"><svg viewBox="0 0 10 10"><path d="M1.5 1.5h7v7h-7z"/></svg></button>
+    <button id="win-close" aria-label="Close"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <section id="side" aria-live="polite">
+    <div id="suite">
+      <button id="crest" aria-label="Check for updates" title="Check for updates"></button>
+      <h1 id="headline">Seikatsu</h1>
+      <p id="subline"></p>
+      <button id="main-act" class="gold"></button>
+      <button id="check" class="quiet">Check for updates</button>
+    </div>
+    <div id="detail" hidden></div>
+  </section>
+  <section id="grid" aria-label="Apps"></section>
+</main>
+
+<div id="toast" role="status"></div>
+
+<dialog id="prefs" aria-labelledby="prefs-title">
+  <h2 id="prefs-title">Preferences</h2>
+  <label class="switch"><input type="checkbox" id="p-check"><span>Check for updates when Seikatsu opens</span></label>
+  <label class="switch"><input type="checkbox" id="p-opening"><span>Play the opening</span></label>
+  <label class="switch"><input type="checkbox" id="p-motion"><span>Gold dust and movement</span></label>
+  <p id="about-hub" class="small"></p>
+  <div class="row"><button id="hub-page" class="quiet">GitHub page</button><button id="prefs-close" class="gold">Done</button></div>
+</dialog>
+
+<div id="lid" aria-hidden="true"><i></i><i></i><div id="lid-crest"></div></div>
+</body>
+</html>

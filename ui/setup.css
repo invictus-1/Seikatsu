@@ -1,0 +1,27 @@
+body::before { background: radial-gradient(75% 95% at 27% 50%, #5a120e 0%, #240909 46%, transparent 76%); }
+body::after { content: ""; position: fixed; inset: 10px; border: 1px solid #9a6a2466; border-radius: 3px; pointer-events: none; }
+.bar { padding: 10px 10px 0 26px; height: 50px; }
+.bar-win { height: 40px; }
+#box { position: relative; z-index: 1; height: calc(100% - 50px); display: grid; grid-template-columns: 47% minmax(0, 1fr); align-items: center; padding: 0 52px 34px 42px; }
+#crest { width: 330px; height: 330px; justify-self: center; }
+section { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-left: 30px; }
+section > * { animation: in .5s var(--ease) backwards; animation-delay: calc(var(--wait, 0ms) + 60ms); }
+section .kanji { font: 800 84px/1.2 Mincho, serif; padding-bottom: .04em; }
+h1 { font-size: 31px; }
+#text { font-size: 15px; color: #e2d2b6; min-height: 46px; max-width: 36ch; }
+#go { height: 48px; min-width: 170px; font-size: 16px; }
+#no { height: 48px; }
+#where { overflow-wrap: anywhere; user-select: text; min-height: 20px; }
+@keyframes in { from { opacity: 0; transform: translateX(16px); } }
+
+/* An angle of its own, so each frame is drawn fresh: a turning layer leaves the petals' edges rough. */
+@property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+/* The crest blooms petal by petal: dark before, gold as Seikatsu goes in */
+.crest { display: block; width: 100%; height: 100%; overflow: visible; }
+.crest .petals { transform-origin: 0 0; transform: rotate(var(--turn)); animation: sway 90s linear infinite; }
+.crest .petal { fill: #160c0b; stroke: #a87328; stroke-width: .9; transition: fill .3s, stroke .3s; }
+.crest .petal.have { fill: url(#leaf); stroke: #fff0bd; }
+.crest text { font: 800 46px Mincho, serif; fill: url(#leaf); text-anchor: middle; }
+.bloomed .crest { animation: flash .9s var(--ease); }
+@keyframes sway { to { --turn: 360deg; } }
+@keyframes flash { 25% { filter: brightness(1.7) drop-shadow(0 0 26px #e2b659); transform: scale(1.05); } }

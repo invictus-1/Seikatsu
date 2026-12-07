@@ -1,0 +1,9 @@
+fn main() {
+    println!("cargo:rerun-if-changed=icons/icon.ico");
+    // Load the DLLs this exe depends on from System32 only, never from the folder it runs in
+    // (the setup usually runs from Downloads, where a planted DLL could be waiting).
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg=/DEPENDENTLOADFLAG:0x800");
+    }
+    tauri_build::build()
+}
