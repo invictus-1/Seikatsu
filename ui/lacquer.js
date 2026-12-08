@@ -1,50 +1,73 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
-// The crest and the gold dust, shared by the hub and its setup.
+// The crest, the scene and what drifts through the air, shared by the hub and its setup.
+import { theme } from './themes.js';
 
-const petal = (n) => {
-  const w = Math.min(30, 262 / n);
-  return `M0,-44 C${w},-56 ${w * 1.15},-82 0,-96 C${-w * 1.15},-82 ${-w},-56 0,-44Z`;
-};
+const root = document.documentElement;
+export const now = () => theme(root.dataset.theme);
 
+/** Puts a theme on. The caller draws its crests again. */
+export function wear(id, air) {
+  const t = theme(id);
+  root.dataset.theme = t.id;
+  document.getElementById('scene').innerHTML = `<svg viewBox="0 0 420 760" preserveAspectRatio="xMinYMax slice">${t.scene()}</svg>`;
+  air.change(t.air);
+}
+
+let made = 0;
 /** A family crest with one petal for each entry of `kinds`: 'have', 'update' or ''. */
-export function crest(kinds) {
-  const turn = (i) => `rotate(${(360 / kinds.length) * i})`;
-  return `<svg class="crest" viewBox="-104 -104 208 208" aria-hidden="true"><defs>
-<linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0bd"/><stop offset=".35" stop-color="#e2b659"/><stop offset=".62" stop-color="#a87328"/><stop offset="1" stop-color="#f3d382"/></linearGradient>
-<linearGradient id="shu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a52"/><stop offset="1" stop-color="#a51a14"/></linearGradient></defs>
-<circle r="102" fill="none" stroke="url(#leaf)" stroke-width="1.6"/><circle r="98.5" fill="none" stroke="#9a6a24" stroke-width=".5"/>
-<g class="petals">${kinds.map((k, i) => `<path class="petal ${k}" data-i="${i}" transform="${turn(i)}" d="${petal(kinds.length)}"/>`).join('')}</g>
-<circle r="41" fill="#8f1a14"/><circle r="41" fill="none" stroke="url(#leaf)" stroke-width="2"/><circle r="37.5" fill="none" stroke="#e2b659" stroke-width=".5"/>
+export function crest(kinds, t = now()) {
+  const turn = (i) => `rotate(${(360 / kinds.length) * i})`, id = ++made, d = t.petal(kinds.length);
+  const stops = (...l) => l.map(([at, c]) => `<stop offset="${at}" style="stop-color:var(${c})"/>`).join('');
+  return `<svg class="crest" viewBox="-104 -104 208 208" aria-hidden="true" style="--leaf-fill:url(#leaf${id});--shu-fill:url(#shu${id})"><defs>
+<linearGradient id="leaf${id}" x1="0" y1="0" x2="1" y2="1">${stops([0, '--m1'], [.35, '--m2'], [.62, '--m5'], [1, '--m4'])}</linearGradient>
+<linearGradient id="shu${id}" x1="0" y1="0" x2="0" y2="1">${stops([0, '--up1'], [1, '--up2'])}</linearGradient></defs>
+<circle r="102" fill="none" stroke="url(#leaf${id})" stroke-width="1.6"/><circle r="98.5" fill="none" stroke="var(--gold-lo)" stroke-width=".5"/>
+<g class="petals">${kinds.map((k, i) => `<path class="petal ${k}" data-i="${i}" transform="${turn(i)}" d="${d}"/>`).join('')}</g>
+<circle r="41" fill="var(--heart)"/><circle r="41" fill="none" stroke="url(#leaf${id})" stroke-width="2"/><circle r="37.5" fill="none" stroke="var(--heart-text)" stroke-width=".5"/>
 <text y="13" textLength="62" lengthAdjust="spacingAndGlyphs" style="font-size:34px">生活</text></svg>`;
 }
 
-/** Gold dust drifting over the lacquer. It stops whenever the window isn't in view or in use. */
+/** Gold dust, snow or whatever the theme has in the air. It stops whenever the window isn't in view or in use. */
 export function dust(canvas) {
   const c = canvas.getContext('2d');
-  let W = 0, H = 0, grains = [], frame = 0, on = false, last = 0;
-  const tones = ['#fff0bd', '#e2b659', '#b9822f'];
+  let W = 0, H = 0, grains = [], frame = 0, on = false, last = 0, air = now().air;
+  const from = ([a, b]) => a + Math.random() * (b - a);
+  const tone = () => air.tones[Math.random() * air.tones.length | 0];
   const grain = (burst) => burst
-    ? { x: burst.x, y: burst.y, vx: (Math.random() - .5) * 190, vy: (Math.random() - .75) * 170, r: .6 + Math.random() * 1.7, t: 0, life: .9 + Math.random() * .8, tone: tones[Math.random() * 3 | 0] }
-    : { x: Math.random() * W, y: Math.random() * H, vx: 3 + Math.random() * 7, vy: -2 - Math.random() * 6, r: .4 + Math.random() * 1.2, t: Math.random() * 9, life: 0, tone: tones[Math.random() * 3 | 0] };
+    ? { x: burst.x, y: burst.y, vx: (Math.random() - .5) * 190, vy: (Math.random() - .75) * 170, r: .6 + Math.random() * 1.7, t: 0, life: .9 + Math.random() * .8, tone: tone() }
+    : { x: Math.random() * W, y: Math.random() * H, vx: from(air.vx), vy: from(air.vy), r: from(air.r), t: Math.random() * 9, life: 0, tone: tone() };
   const size = () => {
     const k = Math.min(devicePixelRatio, 2);
     W = innerWidth; H = innerHeight;
     canvas.width = W * k; canvas.height = H * k;
     c.setTransform(k, 0, 0, k, 0, 0);
-    grains = Array.from({ length: Math.min(90, W * H / 12000 | 0) }, () => grain());
+    grains = Array.from({ length: Math.min(air.n, W * H / 1080000 * air.n | 0) }, () => grain());
     draw(0);
   };
   const draw = (dt) => {
     c.clearRect(0, 0, W, H);
     grains = grains.filter((g) => {
       g.t += dt; g.x += g.vx * dt; g.y += g.vy * dt;
-      if (g.life) { g.vy += 130 * dt; if (g.t > g.life) return false; }
-      else { if (g.x > W + 4) g.x = -4; if (g.y < -4) g.y = H + 4; }
-      c.globalAlpha = g.life ? 1 - g.t / g.life : .16 + .34 * (1 + Math.sin(g.t * 1.3)) / 2;
-      c.fillStyle = g.tone;
-      c.beginPath(); c.arc(g.x, g.y, g.r, 0, 7); c.fill();
+      if (g.life) {
+        g.vy += 130 * dt;
+        if (g.t > g.life) return false;
+        c.globalAlpha = 1 - g.t / g.life;
+        c.fillStyle = g.tone;
+        c.beginPath(); c.arc(g.x, g.y, g.r, 0, 7); c.fill();
+        return true;
+      }
+      const m = 24;
+      if (g.x > W + m) g.x = -m; else if (g.x < -m) g.x = W + m;
+      if (g.y > H + m) g.y = -m; else if (g.y < -m) g.y = H + m;
+      const wave = (1 + Math.sin(g.t * 1.3)) / 2;
+      c.globalAlpha = air.blink ? wave * wave : air.steady ?? .16 + .34 * wave;
+      c.save();
+      c.translate(g.x + (air.sway ? Math.sin(g.t * .9) * air.sway : 0), g.y);
+      if (air.spin) c.rotate(g.t * air.spin);
+      air.draw(c, g);
+      c.restore();
       return true;
     });
     c.globalAlpha = 1;
@@ -65,7 +88,8 @@ export function dust(canvas) {
   size();
   return {
     set(v) { on = v; canvas.style.display = v ? '' : 'none'; wake(); },
-    /** A puff of gold from the middle of an element. */
+    change(a) { air = a; size(); },
+    /** A puff of it from the middle of an element. */
     burst(el) {
       if (!frame || !el) return;
       const r = el.getBoundingClientRect();

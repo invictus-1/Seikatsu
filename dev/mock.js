@@ -11,7 +11,7 @@ for (const a of apps) {
   Object.assign(a, { here: here.includes(a.id), update: old.includes(a.id), latest: a.repo && '1.2.0', size: a.repo ? (a.name.length * 7 + 3) * 1048576 : 0, settings: true, searches: a.id === 'zakki', removable: true, notes: '## New\n- **Faster** opening\n- A `quiet` fix for [long names](x)', date: '' });
   a.installed = a.here ? (a.update ? '1.1.0' : '1.2.0') : null;
 }
-const prefs = { checkOnOpen: true, opening: !q.has('still'), motion: true, paths: {} };
+const prefs = { checkOnOpen: true, opening: !q.has('still'), motion: true, theme: q.get('theme') ?? 'lacquer', paths: {} };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let hear = () => {}, running = 0, turn = Promise.resolve();
 async function job(id) {
@@ -32,7 +32,7 @@ const api = {
   find_notes: async ({ words }) => [['Kyoto in March', 'Buy green tea near the station'], ['Shopping', 'Tea, rice, light bulbs'], ['Diary', '', true], ['Ideas', 'A tea timer that only counts time away from the screen']]
     .filter(([t, x]) => words.toLowerCase().split(' ').every((w) => (t + x).toLowerCase().includes(w))).map(([title, text, locked = false], i) => ({ title, text, path: `C:\\Notes\\${i}.md`, line: 1, locked })),
   set_prefs: (p) => void Object.assign(prefs, p),
-  setup_info: () => ({ mode: q.get('mode') ?? 'install', version: '0.1.0', existing: q.has('existing'), desktop: true, dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Seikatsu' }),
+  setup_info: () => ({ mode: q.get('mode') ?? 'install', version: '0.1.0', existing: q.has('existing'), desktop: true, theme: prefs.theme, dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Seikatsu' }),
   setup_run: () => wait(500),
 };
 const win = new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : async () => {}) });

@@ -35,13 +35,15 @@ pub struct Prefs {
     check_on_open: bool,
     opening: bool,
     motion: bool,
+    /// One of ui/themes.js. The page falls back to the first for a name it doesn't know.
+    theme: String,
     /// Where an app without a setup lives, by id.
     paths: HashMap<String, String>,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { check_on_open: true, opening: true, motion: true, paths: HashMap::new() }
+        Prefs { check_on_open: true, opening: true, motion: true, theme: "lacquer".into(), paths: HashMap::new() }
     }
 }
 
@@ -277,9 +279,9 @@ fn page(id: String) {
 }
 
 #[tauri::command]
-fn set_prefs(hub: State<Hub>, check_on_open: bool, opening: bool, motion: bool) {
+fn set_prefs(hub: State<Hub>, check_on_open: bool, opening: bool, motion: bool, theme: String) {
     let mut p = hub.prefs.lock().unwrap();
-    (p.check_on_open, p.opening, p.motion) = (check_on_open, opening, motion);
+    (p.check_on_open, p.opening, p.motion, p.theme) = (check_on_open, opening, motion, theme);
     save("settings.json", &*p);
 }
 
@@ -289,13 +291,14 @@ struct SetupInfo {
     version: &'static str,
     existing: bool,
     desktop: bool,
+    theme: String,
     dir: String,
 }
 
 #[tauri::command]
-fn setup_info(mode: State<setup::Mode>) -> SetupInfo {
+fn setup_info(hub: State<Hub>, mode: State<setup::Mode>) -> SetupInfo {
     let existing = setup::existing();
-    SetupInfo { mode: *mode, version: env!("CARGO_PKG_VERSION"), existing, desktop: !existing || setup::has_desktop_link(), dir: setup::dir().display().to_string() }
+    SetupInfo { mode: *mode, version: env!("CARGO_PKG_VERSION"), existing, desktop: !existing || setup::has_desktop_link(), theme: hub.prefs.lock().unwrap().theme.clone(), dir: setup::dir().display().to_string() }
 }
 
 #[tauri::command(async)]
@@ -343,8 +346,20 @@ fn main() {
             }
         });
     }
+    let prefs: Prefs = load("settings.json");
+    // The window's own colour, seen for a moment while it grows: --black in ui/themes.css.
+    let (r, g, b) = match prefs.theme.as_str() {
+        "yozakura" => (13, 10, 28),
+        "aizome" => (10, 26, 53),
+        "hotaru" => (6, 17, 14),
+        "yukiguni" => (23, 36, 58),
+        "dennou" => (7, 7, 15),
+        "kintsugi" => (227, 231, 230),
+        "suiboku" => (236, 232, 222),
+        _ => (10, 6, 6),
+    };
     builder
-        .manage(Hub { prefs: Mutex::new(load("settings.json")), known: Mutex::new(load("releases.json")), queue: Default::default() })
+        .manage(Hub { prefs: Mutex::new(prefs), known: Mutex::new(load("releases.json")), queue: Default::default() })
         .manage(mode)
         .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, set_prefs, setup_info, setup_run, setup_launch])
         .setup(move |app| {
@@ -363,7 +378,7 @@ fn main() {
                 .shadow(true)
                 .center()
                 .visible(false)
-                .background_color(tauri::window::Color(10, 6, 6, 255))
+                .background_color(tauri::window::Color(r, g, b, 255))
                 .data_directory(data);
             if is_hub {
                 window = window.min_inner_size(980.0, 660.0);

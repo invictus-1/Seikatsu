@@ -37,7 +37,7 @@ for name, path in icons.items():
         print('no icon for', name)
 
 # Only the kanji Seikatsu shows, so the font is a few KB.
-text = ''.join((root / f).read_text('utf8') for f in ('ui/index.html', 'ui/setup.html', 'ui/lacquer.js', 'src-tauri/src/catalog.rs'))
+text = ''.join((root / f).read_text('utf8') for f in ('ui/index.html', 'ui/setup.html', 'ui/lacquer.js', 'ui/themes.js', 'src-tauri/src/catalog.rs'))
 kanji = sorted({c for c in text if ord(c) > 0x2E80} | {'生'})
 fonts = root / 'node_modules/@fontsource'
 out = root / 'ui/fonts'

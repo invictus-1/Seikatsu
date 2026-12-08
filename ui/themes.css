@@ -1,0 +1,231 @@
+/* Every theme's colours and materials. themes.js has their crests, scenes and what drifts in the air.
+   In all of them the metal (--gold) is what you have and a red (--red) is what needs you. */
+:root, [data-theme] {
+  color-scheme: dark;
+  --black: #0a0606;
+  --lacquer: #140c0c;
+  --lacquer-lit: #21100f;
+  --edge: #3b2620;
+  --gold: #e2b659;
+  --gold-hi: #fff0bd;
+  --gold-lo: #9a6a24;
+  --red: #c22a20;
+  --red-lo: #5e100d;
+  --ink: #f5e9d4;
+  --soft: #bda98d;
+  --have-soft: #dcc79f;
+  --warn: #ffb9a6;
+  --fail: #ff9d88;
+  /* The metal, light to dark to light, and the writing on it */
+  --m1: #fff0bd;
+  --m2: #e9c168;
+  --m3: #b9822f;
+  --m4: #f3d382;
+  --m5: #a87328;
+  --on-gold: #2a1406;
+  --sweep: #fffbe6cc;
+  /* The crest */
+  --petal: #180e0d;
+  --petal-line: #6b4a26;
+  --have-line: #fff0bd;
+  --lit: #fff;
+  --up1: #ff6a52;
+  --up2: #a51a14;
+  --up-line: #ffb39f;
+  --heart: #8f1a14;
+  --heart-text: var(--m2);
+  /* The tiles */
+  --radius: 4px;
+  --tile: linear-gradient(168deg, #231413 0%, #120a0a 46%, #0c0707 100%);
+  --tile-have: var(--tile);
+  --tile-up: linear-gradient(168deg, #5f1511 0%, #340b09 46%, #1c0706 100%);
+  --tile-shadow: inset 0 1px 0 #ffffff12, 0 8px 20px #0007;
+  --have-edge: #6d4c25;
+  --empty: #33211c;
+  --empty-line: #7a5730;
+  --shine: #ffe2a22e;
+  /* Panels, the sheet and the lid */
+  --panel: #140c0c99;
+  --field: #0a0606cc;
+  --float: #1d100ff5;
+  --sheet: linear-gradient(168deg, #2a1412, #120a0a 60%);
+  --veil: #050202b3;
+  --lid: linear-gradient(180deg, #1d1110, #0a0606 45%, #120a0a);
+  --lid-in: #c22a20aa;
+  --glow: radial-gradient(90% 70% at 16% 42%, #3a0c0a 0%, #1b0808 42%, transparent 72%);
+  --glow-setup: radial-gradient(75% 95% at 27% 50%, #5a120e 0%, #240909 46%, transparent 76%);
+}
+
+/* Night Blossom: a moonlit cherry tree, with a paper lantern for what needs you */
+[data-theme="yozakura"] {
+  --black: #0d0a1c; --lacquer: #171130; --lacquer-lit: #271c48; --edge: #3a2c5c;
+  --gold: #f5b5cf; --gold-hi: #ffe6f0; --gold-lo: #9a6394; --red: #d8432c; --red-lo: #7a2419;
+  --ink: #f6eef8; --soft: #b9a9cf; --have-soft: #e0c3dc; --warn: #ffc2ae; --fail: #ffa48e;
+  --m1: #fff4f8; --m2: #f9bcd4; --m3: #dc86ae; --m4: #fdd6e4; --m5: #d07ba6; --on-gold: #3a0f2d; --sweep: #ffffffcc;
+  --petal: #1b1436; --petal-line: #6a4e88; --have-line: #fff; --up1: #ffa45e; --up2: #d8432c; --up-line: #ffdcb4; --heart: #4a1d56; --heart-text: #ffe6f0;
+  --radius: 12px;
+  --tile: linear-gradient(168deg, #231a45 0%, #15102d 55%, #100c23 100%);
+  --tile-have: radial-gradient(90% 120% at 100% 100%, #6b2b6255, transparent 60%), linear-gradient(168deg, #2b1f52 0%, #1a1236 55%, #140e2a 100%);
+  --tile-up: radial-gradient(80% 120% at 50% 120%, #ff8a3a66, transparent 70%), linear-gradient(168deg, #7c2a2c 0%, #4a1830 60%, #33122b 100%);
+  --have-edge: #74507f; --empty: #30264f; --empty-line: #7d62a0; --shine: #ffc9e02e;
+  --panel: #171130aa; --field: #0d0a1ccc; --float: #221840f7; --sheet: linear-gradient(168deg, #30225a, #171130 60%); --veil: #06041299;
+  --lid: linear-gradient(180deg, #2a1c50, #120c28 50%, #1b1236); --lid-in: #e07bb088;
+  --glow: radial-gradient(70% 70% at 6% 2%, #51408a 0%, #271a4d 38%, transparent 74%), linear-gradient(180deg, transparent 55%, #3b1740 130%);
+  --glow-setup: var(--glow);
+}
+
+/* Indigo: white resist pattern on dyed cloth, with a madder red */
+[data-theme="aizome"] {
+  --black: #0a1a35; --lacquer: #0f2448; --lacquer-lit: #17356a; --edge: #28477c;
+  --gold: #d3e4f6; --gold-hi: #fff; --gold-lo: #6389bd; --red: #d94f3d; --red-lo: #85332c;
+  --ink: #f2f6fb; --soft: #a5bfde; --have-soft: #c9dcf2; --warn: #ffc6b8; --fail: #ffab99;
+  --m1: #fff; --m2: #eef4fa; --m3: #bcd3ec; --m4: #fff; --m5: #b1cae6; --on-gold: #0c2147; --sweep: #8fb8e8bb;
+  --petal: #0f2549; --petal-line: #4a71a8; --have-line: #fff; --up1: #ff8a72; --up2: #cf3f2e; --up-line: #ffd3c8; --heart: #143a78; --heart-text: #fff;
+  --radius: 2px;
+  --cloth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M0 3h7M6 9h7M3 6v7M9 0v7' stroke='%23cfe3ff' stroke-opacity='.055' fill='none'/%3E%3C/svg%3E");
+  --tile: var(--cloth), linear-gradient(168deg, #14305e, #0e2348);
+  --tile-have: var(--cloth), linear-gradient(168deg, #1f4a8c, #143266 70%);
+  --tile-up: var(--cloth), linear-gradient(168deg, #a83a30, #742528 75%);
+  --have-edge: #5b85bd; --empty: #1d3c6f; --empty-line: #6f96cb; --shine: #d6e8ff2b;
+  --panel: #0f2448bb; --field: #0a1a35dd; --float: #17335ff7; --sheet: var(--cloth), linear-gradient(168deg, #1d427f, #0f2448 70%); --veil: #04102799;
+  --lid: var(--cloth), linear-gradient(180deg, #1f4a8c, #122d5c); --lid-in: #061634cc;
+  --glow: radial-gradient(80% 80% at 14% 36%, #1c4583 0%, #102a56 50%, transparent 80%);
+  --glow-setup: var(--glow);
+}
+
+/* Fireflies: a bamboo grove on a summer night */
+[data-theme="hotaru"] {
+  --black: #06110e; --lacquer: #0c1c17; --lacquer-lit: #163128; --edge: #23443a;
+  --gold: #d8ee72; --gold-hi: #f8ffd0; --gold-lo: #6d8d39; --red: #d2512a; --red-lo: #75301a;
+  --ink: #ecf5e6; --soft: #a0bba9; --have-soft: #c8dcae; --warn: #ffc6a3; --fail: #ffac82;
+  --m1: #fbffd6; --m2: #e0f27c; --m3: #a9c73e; --m4: #effaa4; --m5: #9dbb38; --on-gold: #17260a; --sweep: #ffffe0cc;
+  --petal: #0d1e18; --petal-line: #3f6b52; --have-line: #fbffd6; --up1: #ffa64d; --up2: #d2512a; --up-line: #ffdcae; --heart: #1c4a34; --heart-text: #f1fbb4;
+  --radius: 8px;
+  --tile: linear-gradient(168deg, #132a22 0%, #0c1b16 55%, #091511 100%);
+  --tile-have: radial-gradient(70% 110% at 14% 45%, #c9e65a1f, transparent 70%), linear-gradient(168deg, #1a382c 0%, #10241d 55%, #0c1b16 100%);
+  --tile-up: radial-gradient(90% 120% at 14% 50%, #ff9b3b44, transparent 75%), linear-gradient(168deg, #6a2c17 0%, #401c12 55%, #2a150f 100%);
+  --have-edge: #4f7345; --empty: #1c382d; --empty-line: #517a60; --shine: #e6ff7a2b;
+  --panel: #0c1c17aa; --field: #06110ecc; --float: #153026f7; --sheet: linear-gradient(168deg, #1d3f32, #0c1c17 65%); --veil: #020806aa;
+  --lid: repeating-linear-gradient(90deg, #0c1f18 0 2px, #1c4534 3px 14px, #2a5c43 20px, #1a4031 34px, #0c1f18 38px 40px); --lid-in: #04100caa;
+  --glow: radial-gradient(60% 60% at 15% 36%, #1d4a38 0%, #0f271f 48%, transparent 78%);
+  --glow-setup: var(--glow);
+}
+
+/* Snow Country: blue dusk over the mountains, with a red camellia in the snow */
+[data-theme="yukiguni"] {
+  --black: #17243a; --lacquer: #1e2e49; --lacquer-lit: #2b4163; --edge: #3c5478;
+  --gold: #d7e8f8; --gold-hi: #fff; --gold-lo: #7e9cc2; --red: #cf2f46; --red-lo: #84283d;
+  --ink: #f4f8fd; --soft: #c8d8ea; --have-soft: #dbe8f6; --warn: #ffccd2; --fail: #ffb1bb;
+  --m1: #fff; --m2: #dcebfa; --m3: #a9c8e8; --m4: #f5faff; --m5: #9dbfe3; --on-gold: #14294a; --sweep: #ffffffdd;
+  --petal: #22344f; --petal-line: #62809f; --have-line: #fff; --up1: #ff7187; --up2: #cf2f46; --up-line: #ffd0d7; --heart: #2d4e7c; --heart-text: #fff;
+  --radius: 10px;
+  --tile: linear-gradient(168deg, #2b3f5e 0%, #213350 60%, #1c2c46 100%);
+  --tile-have: linear-gradient(168deg, #3b5982 0%, #2c4668 55%, #253b5a 100%);
+  --tile-up: radial-gradient(80% 120% at 100% 100%, #ff6b8255, transparent 65%), linear-gradient(168deg, #8f2740 0%, #642239 60%, #4b2038 100%);
+  --have-edge: #7c9cc4; --empty: #35496a; --empty-line: #7f9cc0; --shine: #ffffff2b;
+  --panel: #1e2e49aa; --field: #17243add; --float: #2b4163f7; --sheet: linear-gradient(168deg, #3a5680, #1e2e49 70%); --veil: #0a1322a6;
+  --lid: linear-gradient(180deg, #4a6a96, #23374f 60%, #2b4163); --lid-in: #dcebfa77;
+  --glow: linear-gradient(180deg, #20345a 0%, #33507d 48%, #7086ab 88%, #7d8fb0 100%);
+  --glow-setup: var(--glow);
+}
+
+/* Neon Rain: signs in a wet back street */
+[data-theme="dennou"] {
+  --black: #07070f; --lacquer: #0c0d1a; --lacquer-lit: #14203a; --edge: #22314e;
+  --gold: #4be9f5; --gold-hi: #d5fdff; --gold-lo: #1f8798; --red: #e0187c; --red-lo: #7d0f52;
+  --ink: #eef4ff; --soft: #9fb0d0; --have-soft: #a9dbe8; --warn: #ffb3da; --fail: #ff8fc6;
+  --m1: #dcfeff; --m2: #58eaf5; --m3: #1fb4d0; --m4: #9cf6fc; --m5: #22adc9; --on-gold: #021b24; --sweep: #ffffffcc;
+  --petal: #0b1020; --petal-line: #2c5a78; --have-line: #dcfeff; --up1: #ff5fb0; --up2: #d0106e; --up-line: #ffc4e3; --heart: #2a0d45; --heart-text: #ff8fca;
+  --radius: 0px;
+  --lines: repeating-linear-gradient(0deg, #ffffff07 0 1px, transparent 1px 4px);
+  --tile: var(--lines), linear-gradient(168deg, #10142a, #090a16 70%);
+  --tile-have: var(--lines), linear-gradient(0deg, #17d3e824, transparent 46%), linear-gradient(168deg, #101c35, #0a0f1f 70%);
+  --tile-up: var(--lines), linear-gradient(0deg, #ff2d9555, transparent 55%), linear-gradient(168deg, #3d0c3c, #20092a 70%);
+  --have-edge: #1f8aa0; --empty: #18233c; --empty-line: #35688a; --shine: #66f0ff26;
+  --panel: #0c0d1acc; --field: #07070fdd; --float: #101a30f7; --sheet: var(--lines), linear-gradient(168deg, #16224a, #0c0d1a 65%); --veil: #020208aa;
+  --lid: var(--lines), linear-gradient(180deg, #11142b, #07070f); --lid-in: #ff2d9588;
+  --glow: radial-gradient(50% 46% at 12% 100%, #8a125f 0%, #3b0c45 45%, transparent 80%), radial-gradient(60% 50% at 24% 22%, #0d3a56 0%, transparent 75%);
+  --glow-setup: var(--glow);
+}
+
+/* Kintsugi: white porcelain, mended with gold */
+[data-theme="kintsugi"] {
+  color-scheme: light;
+  --black: #e3e7e6; --lacquer: #f4f6f5; --lacquer-lit: #fff; --edge: #b9c3c1;
+  --gold: #7c560f; --gold-hi: #5c3d05; --gold-lo: #b98a2f; --red: #b23122; --red-lo: #d08a7e;
+  --ink: #1f2b2d; --soft: #51605f; --have-soft: #63563b; --warn: #8f2114; --fail: #a32414;
+  --m1: #e2b548; --m2: #c99326; --m3: #a97a1c; --m4: #d7a63a; --m5: #aa7a1c; --on-gold: #241500; --sweep: #fffbe6cc;
+  --petal: #fbfcfb; --petal-line: #9aa9a7; --have-line: #fff3cf; --lit: #1f2b2d; --up1: #dd5a44; --up2: #a32718; --up-line: #fff; --heart: #23454f; --heart-text: #f0cb74;
+  --radius: 14px;
+  --seam: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 270 170' preserveAspectRatio='none'%3E%3Cpath d='M148 0l10 24 26 12 8 27 30 9 14 22 34 8M184 36l22-14 8-22' vector-effect='non-scaling-stroke' fill='none' stroke='%23c8942b' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  --glaze: linear-gradient(168deg, #fff 0%, #f5f8f7 50%, #e6ecea 100%);
+  --tile: linear-gradient(168deg, #eef1f0, #dfe5e3);
+  --tile-have: var(--seam), var(--glaze);
+  --tile-up: var(--seam), linear-gradient(168deg, #b93b2b 0%, #98291b 60%, #7f2016 100%);
+  --tile-shadow: inset 0 1px 0 #fff, 0 5px 14px #31474a2e;
+  --have-edge: #cfab5d; --empty: #c6d0ce; --empty-line: #93a3a1; --shine: #ffe9a866;
+  --panel: #f7f9f8cc; --field: #fbfcfbe6; --float: #fffffff7; --sheet: var(--glaze); --veil: #26383a66;
+  --lid: linear-gradient(180deg, #fff, #eef2f1 45%, #dde5e3); --lid-in: #d9a73a66;
+  --glow: radial-gradient(80% 80% at 14% 36%, #fff 0%, #f0f3f2 45%, transparent 82%);
+  --glow-setup: var(--glow);
+}
+
+/* Ink and Paper: a brush painting with one red seal */
+[data-theme="suiboku"] {
+  color-scheme: light;
+  --black: #ece8de; --lacquer: #f6f3eb; --lacquer-lit: #fffdf7; --edge: #c5bfb1;
+  --gold: #2b2a28; --gold-hi: #000; --gold-lo: #77736a; --red: #b92b1d; --red-lo: #cf8b80;
+  --ink: #1b1a19; --soft: #5a564e; --have-soft: #45423c; --warn: #8e1d11; --fail: #a82115;
+  --m1: #4a4844; --m2: #262523; --m3: #0f0f0e; --m4: #35332f; --m5: #0c0c0b; --on-gold: #f8f5ec; --sweep: #ffffff44;
+  --petal: #e9e5da; --petal-line: #a39d8f; --have-line: #1b1a19; --lit: #b92b1d; --up1: #d63c2a; --up2: #ab2417; --up-line: #8a1a0f; --heart: #b92b1d; --heart-text: #fff8ea;
+  --radius: 1px;
+  --tile: linear-gradient(180deg, #efebe1, #e9e4d8);
+  --tile-have: radial-gradient(70% 90% at 108% 112%, #1b1a1930 0%, #1b1a1912 45%, transparent 70%), linear-gradient(180deg, #fdfbf5, #f6f2e8);
+  --tile-up: linear-gradient(168deg, #c73425, #a92619);
+  --tile-shadow: 0 3px 10px #4a402c24;
+  --have-edge: #8f897c; --empty: #d3ccbd; --empty-line: #aaa394; --shine: #ffffff99;
+  --panel: #f8f5edcc; --field: #fbf9f3e6; --float: #fffdf7f7; --sheet: linear-gradient(180deg, #fffdf7, #f3efe4); --veil: #3a352b66;
+  --lid: linear-gradient(90deg, #5b4632 0 5px, transparent 5px calc(100% - 5px), #5b4632 0), repeating-linear-gradient(0deg, #6b543d 0 4px, transparent 4px 128px), repeating-linear-gradient(90deg, #6b543d 0 3px, transparent 3px 118px), #f7f3e8; --lid-in: #8a7a5a55;
+  --glow: radial-gradient(90% 80% at 14% 30%, #fbf9f2 0%, #f3efe5 50%, transparent 85%);
+  --glow-setup: var(--glow);
+}
+
+/* A red tile on the light themes is red all over, so its writing turns light */
+[data-theme="kintsugi"] .tile.update, [data-theme="suiboku"] .tile.update {
+  color: #fff; --ink: #fff; --soft: #ffe1d8; --have-soft: #ffe1d8; --gold-hi: #fff; --fail: #fff; --empty: #7a1a11; --empty-line: #e79a8c;
+  --m1: #fff6dc; --m2: #f6d27e; --m3: #e0aa44; --m4: #fbe3a6; --m5: #dba33c;
+}
+[data-theme="suiboku"] .tile.update { --soft: #fff0ea; --have-soft: #fff0ea; --m1: #fff; --m2: #fff8ea; --m3: #ffeede; --m4: #fff; --m5: #ffeede; }
+
+:root, [data-theme], [data-theme] .tile.update { --leaf: linear-gradient(160deg, var(--m1) 0%, var(--m2) 28%, var(--m3) 55%, var(--m4) 78%, var(--m5) 100%); }
+
+[data-theme="lacquer"] .crest text { fill: var(--leaf-fill); }
+/* Materials that a colour can't carry */
+[data-theme="aizome"] .tile::after { content: ""; position: absolute; inset: 4px; border: 1px dashed #cfe3ff3d; pointer-events: none; }
+[data-theme="yukiguni"] .tile.have { box-shadow: inset 0 4px 0 -1px #f4f9ff, var(--tile-shadow); }
+[data-theme="dennou"] .tile.have { box-shadow: inset 0 -2px 0 #38dff0, 0 0 16px #1fd0e621; }
+[data-theme="dennou"] .tile.update { box-shadow: inset 0 -2px 0 #ff4fa8, 0 0 22px #ff2d9540; }
+[data-theme="dennou"] :is(h1, .bar-name b) { text-shadow: 0 0 18px #4be9f588; }
+[data-theme="kintsugi"] .tile:nth-child(even) { --tile-have: var(--seam-b), var(--glaze); }
+[data-theme="kintsugi"] { --seam-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 270 170' preserveAspectRatio='none'%3E%3Cpath d='M270 46l-30 12-12 30-34 6-14-20 4-26-16-20 2-28M228 88l22 18 20-2' vector-effect='non-scaling-stroke' fill='none' stroke='%23c8942b' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+:is([data-theme="kintsugi"], [data-theme="suiboku"]) .tile:not(.have) .icon { filter: saturate(.7) opacity(.75); }
+
+/* The scene behind the crest. It fades out under the tray. */
+#scene { position: fixed; left: 0; top: 0; height: 100%; aspect-ratio: 420 / 760; min-width: 34%; pointer-events: none; -webkit-mask: linear-gradient(90deg, #000 70%, transparent); mask: linear-gradient(90deg, #000 70%, transparent); }
+#scene svg { display: block; width: 100%; height: 100%; }
+
+/* How each lid opens: cloth and snow lift, the neon shutter splits, the plate breaks along its seam */
+:is([data-theme="aizome"], [data-theme="yukiguni"]) #lid i:nth-child(n) { animation-name: lift; }
+:is([data-theme="aizome"], [data-theme="yukiguni"]) #lid i:nth-child(2) { animation-delay: .36s; }
+[data-theme="dennou"] #lid i:nth-child(n) { width: 100%; height: 50.1%; left: 0; border: 0; animation-name: lift; box-shadow: none; }
+[data-theme="dennou"] #lid i:first-child { bottom: auto; border-bottom: 2px solid var(--red); }
+[data-theme="dennou"] #lid i:nth-child(n + 2) { top: auto; border-top: 2px solid var(--gold); animation-name: drop; }
+[data-theme="kintsugi"] #lid i:nth-child(n) { width: 100%; border: 0; box-shadow: none; background: var(--m2); clip-path: polygon(0 0, 50.1% 0%, 46.1% 14%, 54.1% 29%, 44.1% 45%, 52.1% 60%, 45.1% 76%, 51.1% 88%, 47.1% 100%, 0 100%); }
+[data-theme="kintsugi"] #lid i:nth-child(n + 2) { clip-path: polygon(100% 0, 50% 0%, 46% 14%, 54% 29%, 44% 45%, 52% 60%, 45% 76%, 51% 88%, 47% 100%, 100% 100%); }
+[data-theme="kintsugi"] #lid i::before { content: ""; position: absolute; inset: 0; background: var(--lid); clip-path: polygon(0 0, 49.6% 0%, 45.6% 14%, 53.6% 29%, 43.6% 45%, 51.6% 60%, 44.6% 76%, 50.6% 88%, 46.6% 100%, 0 100%); }
+[data-theme="kintsugi"] #lid i:nth-child(2)::before { clip-path: polygon(100% 0, 50.4% 0%, 46.4% 14%, 54.4% 29%, 44.4% 45%, 52.4% 60%, 45.4% 76%, 51.4% 88%, 47.4% 100%, 100% 100%); }
+@keyframes lift { to { transform: translateY(-104%); } }
+@keyframes drop { to { transform: translateY(104%); } }
+
+/* A new theme spreads from where you clicked */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

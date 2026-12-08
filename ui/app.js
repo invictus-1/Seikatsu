@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
-import { crest, dust, still } from './lacquer.js';
+import { crest, dust, now, still, wear } from './lacquer.js';
+import { THEMES } from './themes.js';
 
 // In a plain browser (npm-free design work and the README's pictures) dev/mock.js stands in for Rust.
 const T = window.__TAURI__ ?? (await import('../dev/mock.js')).default;
@@ -359,17 +360,43 @@ function applyPrefs() {
   document.documentElement.classList.toggle('still', !move);
   gold.set(move);
 }
+/** The new theme spreads from where it was picked. */
+function dress(id, from) {
+  const put = () => { wear(id, gold); paintSuite(); };
+  if (!from || !document.startViewTransition || document.documentElement.classList.contains('still')) return put();
+  const r = from.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+  document.startViewTransition(put).ready.then(() => document.documentElement.animate(
+    { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px at ${x}px ${y}px)`] },
+    { duration: 480, easing: 'cubic-bezier(.4, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+}
+function buildThemes() {
+  if ($('themes').querySelector('.swatch')) return;
+  for (const t of THEMES) {
+    const l = make('label', 'swatch');
+    l.dataset.theme = t.id;
+    l.innerHTML = crest(Array(8).fill('have'), t);
+    const ja = make('span', 'name-ja', t.kanji);
+    ja.lang = 'ja';
+    ja.setAttribute('aria-hidden', 'true');
+    l.append(Object.assign(make('input'), { type: 'radio', name: 'theme', value: t.id }), ja, make('span', '', t.name));
+    $('themes').append(l);
+  }
+}
 $('prefs-open').addEventListener('click', () => {
+  buildThemes();
+  $('themes').querySelector(`[value="${now().id}"]`).checked = true;
   $('p-check').checked = view.prefs.checkOnOpen;
   $('p-opening').checked = view.prefs.opening;
   $('p-motion').checked = view.prefs.motion;
   $('about-hub').textContent = `Seikatsu ${view.version}. It only talks to GitHub, to look for updates and download what you choose.`;
   $('prefs').showModal();
 });
-$('prefs').addEventListener('change', () => {
-  Object.assign(view.prefs, { checkOnOpen: $('p-check').checked, opening: $('p-opening').checked, motion: $('p-motion').checked });
+$('prefs').addEventListener('change', (e) => {
+  const picked = $('themes').querySelector(':checked').value;
+  Object.assign(view.prefs, { checkOnOpen: $('p-check').checked, opening: $('p-opening').checked, motion: $('p-motion').checked, theme: picked });
   const { checkOnOpen, opening, motion } = view.prefs;
-  attempt(call('set_prefs', { checkOnOpen, opening, motion }));
+  attempt(call('set_prefs', { checkOnOpen, opening, motion, theme: picked }));
+  if (picked !== now().id) dress(picked, e.target.closest('.swatch'));
   applyPrefs();
 });
 $('prefs').addEventListener('click', (e) => { if (e.target === $('prefs')) $('prefs').close(); });
@@ -404,6 +431,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('focus', () => { if (view.apps.length && ![...jobs.keys()].some(working)) refresh(); });
 
 view = await call('view');
+wear(view.prefs.theme, gold);
 applyPrefs();
 if (view.prefs.opening && view.prefs.motion && !still()) {
   $('lid-crest').innerHTML = crest(view.apps.map(() => 'have'));

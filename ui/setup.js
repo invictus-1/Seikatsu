@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
-import { crest, dust, still } from './lacquer.js';
+import { crest, dust, still, wear } from './lacquer.js';
 
 const T = window.__TAURI__ ?? (await import('../dev/mock.js')).default;
 const call = T.core.invoke;
@@ -13,6 +13,7 @@ const info = await call('setup_info');
 const removing = info.mode === 'uninstall';
 const move = !still();
 const gold = dust($('dust'));
+wear(info.theme, gold);
 gold.set(move);
 document.documentElement.classList.toggle('still', !move);
 

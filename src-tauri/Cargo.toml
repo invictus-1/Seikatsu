@@ -1,6 +1,6 @@
 [package]
 name = "seikatsu"
-version = "0.3.0"
+version = "0.4.0"
 description = "Seikatsu: installs, updates and opens every app in the 生活 Suite"
 edition = "2021"
 license = "GPL-3.0-only"

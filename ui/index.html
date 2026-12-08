@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Seikatsu</title>
+<link rel="stylesheet" href="themes.css">
 <link rel="stylesheet" href="lacquer.css">
 <link rel="stylesheet" href="hub.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
+<div id="scene" aria-hidden="true"></div>
 <canvas id="dust" aria-hidden="true"></canvas>
 
 <header class="bar" data-tauri-drag-region>
@@ -41,9 +43,10 @@
 
 <dialog id="prefs" aria-labelledby="prefs-title">
   <h2 id="prefs-title">Preferences</h2>
+  <fieldset id="themes"><legend>Theme</legend></fieldset>
   <label class="switch"><input type="checkbox" id="p-check"><span>Check for updates when Seikatsu opens</span></label>
   <label class="switch"><input type="checkbox" id="p-opening"><span>Play the opening</span></label>
-  <label class="switch"><input type="checkbox" id="p-motion"><span>Gold dust and movement</span></label>
+  <label class="switch"><input type="checkbox" id="p-motion"><span>Drifting dust, snow and other movement</span></label>
   <p id="about-hub" class="small"></p>
   <div class="row"><button id="hub-page" class="quiet">GitHub page</button><button id="prefs-close" class="gold">Done</button></div>
 </dialog>

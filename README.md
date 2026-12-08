@@ -8,17 +8,23 @@
 
 Free · No account · No administrator needed
 
-<img src="docs/seikatsu.webp" width="900" alt="Seikatsu's lacquer lid opens, four apps are chosen, and each kanji fills with gold as its app downloads and installs">
+<img src="docs/seikatsu.webp" width="900" alt="Seikatsu's lacquer lid opens, four apps are chosen, each kanji fills with gold as its app downloads and installs, and the window changes theme from blossom to porcelain to neon">
 
 </div>
 
 ## One window for everything
 
-- 🔴 **See every update at once.** Red means an update is ready. **Update all** takes care of the lot, so you don't have to open each app.
+- 🔴 **See every update at once.** A red tile means an update is ready. **Update all** takes care of the lot, so you don't have to open each app.
 - 🏮 **Choose what you want.** Take one app or the whole set. They download together and install one by one.
-- 🌸 **Watch the crest fill.** Every app is a petal, and it turns gold once the app is yours.
+- 🌸 **Watch the crest fill.** Every app is a petal, and it lights up once the app is yours.
 - 🗝️ **Open, read, remove.** Select an app to open it or its settings, see what's new or uninstall it.
 - 🖋️ **Find a note.** With Zakki installed, type a word to search your notes, and click one to open it. The search stays on your PC.
+
+## Eight themes
+
+Each one has its own crest, scenery and material, and something of its own drifting by: petals, snow, rain or fireflies. Pick one in **Preferences**.
+
+<div align="center"><img src="docs/themes.webp" width="100%" alt="Seikatsu in its eight themes: Lacquer, Night Blossom, Indigo, Fireflies, Snow Country, Neon Rain, Kintsugi, and Ink and Paper"></div>
 
 ## The suite
 
