@@ -37,7 +37,8 @@ $('bar-name').textContent = removing ? 'Uninstall Seikatsu' : `Seikatsu ${info.v
 $('desktop').checked = info.desktop;
 $('desk').hidden = removing || info.mode === 'update';
 $('no').hidden = !removing;
-$('where').textContent = removing ? '' : info.dir;
+// A long path breaks between folders, not inside a name.
+if (!removing) $('where').append(...info.dir.split(/(?<=\\)/).flatMap((f) => [f, document.createElement('wbr')]));
 if (removing) say('Remove Seikatsu?', 'Your apps stay installed, with everything in them.', 'Remove');
 else if (info.existing) say('Update Seikatsu', 'Your apps and preferences stay as they are.', 'Update');
 else say('Seikatsu', 'Every app in the suite, installed and kept up to date from one place.', 'Install');

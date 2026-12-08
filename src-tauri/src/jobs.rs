@@ -191,7 +191,18 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
     }
     drop(send);
     std::thread::spawn(move || {
-        for r in ready {
+        // An update that opens a window waits for a click, so those go last and hold up nobody.
+        let mut clicks = Vec::new();
+        let quiet = ready.into_iter().filter_map(|r| {
+            let asks = r.app.update.is_empty() && h.state::<Hub>().find(r.app).is_some();
+            if asks {
+                clicks.push(r);
+                None
+            } else {
+                Some(r)
+            }
+        });
+        let one = |r: Ready| {
             let hub = h.state::<Hub>();
             let result = {
                 let _one = hub.queue.setup.lock().unwrap();
@@ -202,6 +213,8 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
                 Ok(phase) => end(&h, r.app.id, phase, None),
                 Err(e) => end(&h, r.app.id, "failed", Some(e)),
             }
-        }
+        };
+        quiet.for_each(one);
+        clicks.into_iter().for_each(one);
     });
 }

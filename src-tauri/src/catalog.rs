@@ -82,7 +82,7 @@ pub const APPS: &[App] = &[
     App {
         id: "ongaku", kanji: "音楽", name: "Ongaku", english: "Music & Audiobook Player",
         about: "Gapless, bit-perfect music with synced lyrics, audiobooks and twelve themes that move.",
-        repo: Some("invictus-1/Ongaku"), asset: "Ongaku-Setup", exe: "Ongaku.exe", key: "Ongaku", dirs: &[r"Programs\Ongaku"],
+        repo: Some("invictus-1/Ongaku"), asset: "Ongaku-Setup", exe: "Ongaku.exe", key: "Ongaku", dirs: &[r"Programs\Ongaku"], update: &["--quiet"],
         settings_since: Some("0.4.0"), least: "0.4.0", signed: Signed::Minisign(SUITE),
         ..BASE
     },
@@ -136,7 +136,7 @@ pub const APPS: &[App] = &[
         id: "zakki", kanji: "雑記", name: "Zakki", english: "Notes & Text Editor",
         about: "Notes that save themselves and code in colour, in one light editor.",
         repo: Some("invictus-1/Zakki"), asset: "Zakki-Setup", exe: "zakki.exe", key: "Zakki", dirs: &[r"Programs\Zakki"], update: &["--update", "--silent"],
-        closes_itself: true, settings_since: Some("1.0.0"), least: "1.10.0",
+        closes_itself: true, settings_since: Some("1.0.0"), least: "1.10.1",
         note: "It is new and unsigned, so an antivirus may object.",
         signed: Signed::Ecdsa(include_bytes!("../zakki.pub")),
         ..BASE

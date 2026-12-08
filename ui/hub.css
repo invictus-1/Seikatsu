@@ -72,7 +72,7 @@ main { position: relative; z-index: 1; display: grid; grid-template-columns: min
 @keyframes lay { from { opacity: 0; transform: translateY(18px) rotateX(-14deg); } }
 
 /* The kanji is the progress bar: gold rises through it */
-.tile .kanji { font: 800 clamp(46px, 5.1vw, 76px)/1.2 Mincho, serif; padding-bottom: .06em; letter-spacing: -.02em; white-space: nowrap; align-self: center; background: linear-gradient(0deg, transparent 50%, var(--empty) 50%) 0 calc(var(--fill, 0) * 100%) / 100% 200%, var(--leaf); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: .6px var(--empty-line); transition: background-position .28s linear; }
+.tile .kanji { font: 800 clamp(38px, min(5.1vw, 6.5vh), 76px)/1.2 Mincho, serif; padding-bottom: .06em; letter-spacing: -.02em; white-space: nowrap; align-self: center; background: linear-gradient(0deg, transparent 50%, var(--empty) 50%) 0 calc(var(--fill, 0) * 100%) / 100% 200%, var(--leaf); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: .6px var(--empty-line); transition: background-position .28s linear; }
 .tile.have .kanji { --fill: 1; -webkit-text-stroke-color: transparent; }
 .tile.working .kanji { --fill: var(--pct, 0); }
 .tile.installing .kanji { animation: glow 1.3s ease-in-out infinite alternate; }
@@ -111,5 +111,5 @@ dialog h2 { font-size: 24px; margin-bottom: 12px; }
 dialog .small { margin: 14px 0 18px; }
 dialog .row { justify-content: flex-end; }
 
-@media (min-width: 1500px) { #grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile .kanji { font-size: 84px; } }
+@media (min-width: 1500px) { #grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile .kanji { font-size: clamp(38px, 9.1vh, 84px); } }
 @media (max-height: 700px) { dialog { padding: 18px 26px; } dialog .small { margin: 8px 0 12px; } #detail .big { font-size: 76px; } }
