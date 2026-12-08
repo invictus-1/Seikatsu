@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.svg" width="100%" alt="A turning gold crest with one petal for each app, beside 生活, Seikatsu: one home for the whole suite">
+<img src="docs/banner.svg" width="100%" alt="White marble under wisteria: a crest with one petal for each app, which turn gold one by one, beside the name Seikatsu. One home for every app. Pick them, install them, keep them new.">
 
 **Pick your apps. Install them together. Keep them all up to date from one window.**
 
@@ -53,7 +53,7 @@ Made for Windows 10 and 11, 64-bit. Removing Seikatsu leaves your apps alone.
 ## What it checks before running anything
 
 - Every setup must match the SHA-256 checksum GitHub lists for it.
-- Every app except Saihai, and Seikatsu itself, must also carry its maker's signature, from a key that isn't on GitHub.
+- Every app, and Seikatsu itself, must also carry its maker's signature, from a key that isn't on GitHub.
 - An old setup can't pose as a new one, and versions with known problems are never installed.
 - The file is checked on disk and locked before it runs.
 
