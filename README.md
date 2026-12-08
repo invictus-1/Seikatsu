@@ -35,12 +35,10 @@ Every app has its own page, with its own download and a place to report problems
 <a href="https://github.com/invictus-1/Hizou"><img src="docs/apps/hizou.svg" width="32%" alt="Hizou: Image &amp; Video Library"></a> <a href="https://github.com/invictus-1/Tasogare"><img src="docs/apps/tasogare.svg" width="32%" alt="Tasogare: AI Writing Studio"></a> <a href="https://github.com/invictus-1/Doga"><img src="docs/apps/doga.svg" width="32%" alt="Dōga: Video Player"></a><br>
 <a href="https://github.com/invictus-1/Ongaku"><img src="docs/apps/ongaku.svg" width="32%" alt="Ongaku: Music &amp; Audiobook Player"></a> <a href="https://github.com/invictus-1/Kanade"><img src="docs/apps/kanade.svg" width="32%" alt="Kanade: Piano Learning"></a> <a href="https://github.com/invictus-1/gazou"><img src="docs/apps/gazou.svg" width="32%" alt="Gazou: Image Viewer"></a><br>
 <a href="https://github.com/invictus-1/Shorui"><img src="docs/apps/shorui.svg" width="32%" alt="Shorui: PDF Reader &amp; Editor"></a> <a href="https://github.com/invictus-1/Shoko"><img src="docs/apps/shoko.svg" width="32%" alt="Shoko: File Archiver"></a> <a href="https://github.com/invictus-1/Katsudo"><img src="docs/apps/katsudo.svg" width="32%" alt="Katsudō: Activity Tracker"></a><br>
-<a href="https://github.com/invictus-1/Saihai"><img src="docs/apps/saihai.svg" width="32%" alt="Saihai: Task Manager"></a> <a href="https://github.com/invictus-1/Zakki"><img src="docs/apps/zakki.svg" width="32%" alt="Zakki: Notes &amp; Text Editor"></a><br>
-<img src="docs/apps/kura.svg" width="32%" alt="Kura: Game Shelf"> <img src="docs/apps/tenki.svg" width="32%" alt="Tenki: Weather">
+<a href="https://github.com/invictus-1/Saihai"><img src="docs/apps/saihai.svg" width="32%" alt="Saihai: Task Manager"></a> <a href="https://github.com/invictus-1/Zakki"><img src="docs/apps/zakki.svg" width="32%" alt="Zakki: Notes &amp; Text Editor"></a> <a href="https://github.com/invictus-1/Kura"><img src="docs/apps/kura.svg" width="32%" alt="Kura: Game Shelf"></a><br>
+<a href="https://github.com/invictus-1/Tenki"><img src="docs/apps/tenki.svg" width="32%" alt="Tenki: Weather"></a>
 
 </div>
-
-Kura and Tenki have no download yet, so Seikatsu shows them only where they're already installed.
 
 ## Install
 

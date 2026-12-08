@@ -143,14 +143,16 @@ pub const APPS: &[App] = &[
     },
     App {
         id: "kura", kanji: "蔵", name: "Kura", english: "Game Shelf",
-        about: "A shelf for games from outside Steam, with covers, play counts and a picture viewer.",
-        exe: "kura.exe", key: "Kura", dirs: &["Kura", r"Programs\Kura"], settings_since: Some("0.2.0"),
+        about: "A beautiful shelf for your games from outside Steam. It finds the covers, starts them and helps you pick one.",
+        repo: Some("invictus-1/Kura"), asset: "Kura-Setup-", exe: "kura.exe", key: "Kura", dirs: &[r"Programs\Kura"], update: &["--silent"],
+        settings_since: Some("0.2.0"), least: "0.3.0", signed: Signed::Minisign(SUITE),
         ..BASE
     },
     App {
         id: "tenki", kanji: "天気", name: "Tenki", english: "Weather",
-        about: "Up to ten forecast models blended into one, with how closely they agree.",
-        exe: "tenki.exe", key: "Tenki", dirs: &["Tenki", r"Programs\Tenki"], quit: Some("--quit"), settings_since: Some("0.3.0"),
+        about: "Your weather as a place that follows the real sky, from up to ten forecasts blended into one.",
+        repo: Some("invictus-1/Tenki"), asset: "Tenki-Setup-", exe: "tenki.exe", key: "Tenki", dirs: &["Tenki", r"Programs\Tenki"], update: &["--silent"],
+        quit: Some("--quit"), closes_itself: true, settings_since: Some("0.3.0"), least: "0.4.0", signed: Signed::Minisign(SUITE),
         ..BASE
     },
 ];
