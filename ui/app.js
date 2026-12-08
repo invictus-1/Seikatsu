@@ -2,7 +2,7 @@
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
 import { crest, dust, now, still, wear } from './lacquer.js';
-import { THEMES } from './themes.js';
+import { MEANS, THEMES } from './themes.js';
 
 // In a plain browser (npm-free design work and the README's pictures) dev/mock.js stands in for Rust.
 const T = window.__TAURI__ ?? (await import('../dev/mock.js')).default;
@@ -78,7 +78,8 @@ function buildGrid() {
     who.append(make('span', 'name', a.name), make('span', 'english', a.english), make('span', 'state'));
     const kanji = make('span', 'kanji', a.kanji);
     kanji.lang = 'ja';
-    t.append(kanji, icon, who);
+    t.style.setProperty('--brush', `url(royal/${a.id}.svg)`);
+    t.append(make('i', 'ring'), kanji, icon, who, make('i', 'play'));
     return t;
   }));
   fillRow();
@@ -87,15 +88,34 @@ function buildGrid() {
 /** Whatever the number of apps, the tray has no holes: the first tile takes two places, then the last ones. */
 function fillRow() {
   const tiles = [...document.querySelectorAll('.tile')], n = tiles.length, c = innerWidth >= 1500 ? 4 : 3;
+  $('grid').style.gridTemplateColumns = '';
+  tiles.forEach((t) => { t.style.gridColumn = ''; });
+  if (now().hang && n) return hangRows(tiles);
   const holes = (c - (n % c)) % c;
   tiles.forEach((t, i) => t.classList.toggle('wide', [0, n - 1, n - 2].slice(0, holes).includes(i)));
+}
+/** Scrolls keep their shape, so they go in as many rows as make them largest, with the longer rows in the middle. */
+function hangRows(tiles) {
+  const n = tiles.length, W = $('grid').clientWidth - 30, H = $('grid').clientHeight - 18;
+  const wide = (rows) => Math.min(W / Math.ceil(n / rows) - 8, (H / rows - 8) / 1.4634);
+  const rows = [1, 2, 3, 4, 5].reduce((a, b) => (wide(b) > wide(a) ? b : a)), most = Math.ceil(n / rows);
+  const middle = [...Array(rows).keys()].sort((a, b) => Math.abs(a - (rows - 1) / 2) - Math.abs(b - (rows - 1) / 2)).slice(0, n % rows);
+  $('grid').style.gridTemplateColumns = `repeat(${most * 2}, minmax(0, 1fr))`;
+  $('grid').style.setProperty('--wide', `${Math.floor(wide(rows))}px`);
+  for (let row = 0, i = 0; row < rows; row++) {
+    const long = Math.floor(n / rows) + (middle.includes(row) ? 1 : 0);
+    for (let k = 0; k < long; k++, i++) tiles[i].style.gridColumn = `${1 + most - long + k * 2} / span 2`;
+  }
 }
 addEventListener('resize', fillRow);
 
 function paintSuite() {
   const run = view.apps.filter((a) => working(a.id));
   const up = updates(), have = view.apps.filter((a) => a.here).length;
-  $('crest').innerHTML = crest(view.apps.map((a) => (a.update ? 'update' : a.here ? 'have' : '')));
+  // Drawn again only for a change, so its own movement isn't cut short.
+  const kinds = view.apps.map((a) => (a.update ? 'update' : a.here ? 'have' : '')), key = [now().id, ...kinds].join();
+  if ($('crest').dataset.key !== key) $('crest').innerHTML = crest(kinds, now(), view.apps.map((a) => a.kanji));
+  $('crest').dataset.key = key;
   $('crest').classList.toggle('checking', checking);
   const act = $('main-act');
   act.disabled = run.length > 0;
@@ -140,13 +160,15 @@ function paintDetail() {
   box.hidden = !a;
   $('found').hidden = !!a || !found;
   $('seek').hidden = !view.apps.some((x) => x.searches);
-  if (!a) return;
+  if (!a) return void delete box.dataset.id;
   const j = jobs.get(a.id), open = box.querySelector('details')?.open;
   const btn = (cls, text, act) => { const b = make('button', cls, text); b.dataset.act = act; return b; };
   const title = make('div');
   title.append(make('h1', '', a.name), make('p', 'english', a.english));
-  const big = make('div', 'big leaf', a.kanji);
+  const big = make('div', `big leaf${box.dataset.id === a.id ? '' : ' fresh'}`, a.kanji);
+  box.dataset.id = a.id;
   big.lang = 'ja';
+  big.style.setProperty('--brush', `url(royal/${a.id}.svg)`);
   const row = make('div', 'row'), links = make('div', 'links');
   if (working(a.id)) row.append(...(j.phase === 'installing' ? [] : [btn('quiet', 'Cancel', 'cancel')]));
   else if (j?.phase === 'open') row.append(btn('gold', `Close ${a.name} and update`, 'close'));
@@ -355,6 +377,19 @@ $('main-act').addEventListener('click', () => {
 $('check').addEventListener('click', () => (view.hubUpdate ? attempt(call('start', { ids: ['seikatsu'] })) : check(true)));
 $('crest').addEventListener('click', () => check(true));
 
+/** The apps take turns under the crest, each with what its name means. */
+let voice = 0;
+function whisper() {
+  const a = view.apps[voice++ % view.apps.length], w = $('whisper');
+  if (!a || document.documentElement.classList.contains('asleep') || !w.offsetParent) return;
+  const ja = make('b', '', a.kanji);
+  ja.lang = 'ja';
+  const line = make('span');
+  line.append(ja, make('span', '', a.name), make('em', '', MEANS[a.id] ?? a.english));
+  w.replaceChildren(line);
+}
+setInterval(whisper, 3200);
+
 function applyPrefs() {
   const move = view.prefs.motion && !still();
   document.documentElement.classList.toggle('still', !move);
@@ -362,7 +397,7 @@ function applyPrefs() {
 }
 /** The new theme spreads from where it was picked. */
 function dress(id, from) {
-  const put = () => { wear(id, gold); paintSuite(); };
+  const put = () => { wear(id, gold); fillRow(); paintSuite(); };
   if (!from || !document.startViewTransition || document.documentElement.classList.contains('still')) return put();
   const r = from.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
   document.startViewTransition(put).ready.then(() => document.documentElement.animate(
@@ -374,7 +409,7 @@ function buildThemes() {
   for (const t of THEMES) {
     const l = make('label', 'swatch');
     l.dataset.theme = t.id;
-    l.innerHTML = crest(Array(8).fill('have'), t);
+    l.innerHTML = crest(Array(8).fill('have'), t, [], false);
     const ja = make('span', 'name-ja', t.kanji);
     ja.lang = 'ja';
     ja.setAttribute('aria-hidden', 'true');
@@ -418,14 +453,19 @@ addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'f' && e.ctrlKey && !$('prefs').open) { e.preventDefault(); if (!$('seek').hidden) { $('seek').focus(); $('seek').select(); } }
   if (e.key === 'F5') { e.preventDefault(); check(true); }
   const at = document.activeElement?.closest?.('.tile');
-  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols(), ArrowDown: cols() }[e.key];
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
   if (at && step) {
     e.preventDefault();
     const all = [...document.querySelectorAll('.tile')];
-    all[all.indexOf(at) + step]?.focus();
+    (e.key === 'ArrowUp' || e.key === 'ArrowDown' ? nextRow(all, at, step) : all[all.indexOf(at) + step])?.focus();
   }
 });
-const cols = () => getComputedStyle($('grid')).gridTemplateColumns.split(' ').length;
+/** The tile in the next row up or down that is nearest. */
+function nextRow(all, at, step) {
+  const mid = (t) => t.offsetLeft + t.offsetWidth / 2, tops = all.map((t) => t.offsetTop).filter((y) => (y - at.offsetTop) * step > 4);
+  const top = step > 0 ? Math.min(...tops) : Math.max(...tops);
+  return all.filter((t) => Math.abs(t.offsetTop - top) < 5).sort((a, b) => Math.abs(mid(a) - mid(at)) - Math.abs(mid(b) - mid(at)))[0];
+}
 addEventListener('contextmenu', (e) => e.preventDefault());
 // An app may have been installed, removed or updated elsewhere meanwhile.
 addEventListener('focus', () => { if (view.apps.length && ![...jobs.keys()].some(working)) refresh(); });
@@ -434,14 +474,18 @@ view = await call('view');
 wear(view.prefs.theme, gold);
 applyPrefs();
 if (view.prefs.opening && view.prefs.motion && !still()) {
-  $('lid-crest').innerHTML = crest(view.apps.map(() => 'have'));
+  $('lid-crest').innerHTML = crest(view.apps.map(() => 'have'), now(), view.apps.map((a) => a.kanji));
   document.documentElement.style.setProperty('--wait', '420ms');
   document.documentElement.classList.add('opening');
   const done = () => document.documentElement.classList.remove('opening');
+  setTimeout(() => document.documentElement.style.removeProperty('--wait'), 2500);
   setTimeout(done, 950);
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, done, { once: true });
 }
+document.documentElement.classList.add('first');
+setTimeout(() => document.documentElement.classList.remove('first'), 5000);
 paint();
+whisper();
 await document.fonts.ready;
 await win.show();
 win.setFocus?.();

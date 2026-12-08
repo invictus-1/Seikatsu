@@ -106,8 +106,8 @@ pub const APPS: &[App] = &[
         ..BASE
     },
     App {
-        id: "shorui", kanji: "書類", name: "Shorui", english: "PDF Reader & Editor",
-        about: "Opens a PDF in an instant. Search it, highlight it, draw on it and rearrange its pages.",
+        id: "shorui", kanji: "書類", name: "Shorui", english: "PDF & Book Reader",
+        about: "PDFs, ebooks and comics. Read and edit a PDF, or keep your books on a shelf of their own.",
         repo: Some("invictus-1/Shorui"), asset: "Shorui-Setup-", exe: "shorui.exe", key: "Shorui", dirs: &[r"Programs\Shorui"], update: &["--silent"],
         settings_since: Some("0.6.0"), least: "0.6.2", signed: Signed::Minisign(SUITE),
         ..BASE
@@ -123,7 +123,7 @@ pub const APPS: &[App] = &[
         id: "katsudo", kanji: "活動", name: "Katsudō", english: "Activity Tracker",
         about: "See where your days go: apps, keys, clicks and games, in retro eras. Nothing leaves your PC.",
         repo: Some("invictus-1/Katsudo"), asset: "Katsudo-Setup-", exe: "katsudo.exe", key: "Katsudo", dirs: &["Katsudo", r"Programs\Katsudo"],
-        quit: Some("--quit"), closes_itself: true, settings_since: Some("1.6.0"), least: "1.6.0",
+        quit: Some("--quit"), closes_itself: true, settings_since: Some("1.6.0"), least: "1.7.0",
         signed: Signed::Minisign("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVFNzRGOUYyQjAzOTgwMjAKUldRZ2dEbXc4dmwwWHV2cjJRNEp2SVVCcy9ML1plMW1HWjR4My90RG1zSm5xQ3hWRjJRWDUxY04K"),
         ..BASE
     },

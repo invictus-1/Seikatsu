@@ -1,0 +1,168 @@
+/* Royal Wisteria: the GitHub profile's white stone, purple lacquer and gold. The pictures in royal/ are
+   made by tools/royal.py. Apps are hanging scrolls; a peony pink is what needs you. */
+[data-theme="royal"] {
+  color-scheme: light;
+  --black: #1a0735; --lacquer: #ece3f6; --lacquer-lit: #fff; --edge: #cdb9e4;
+  --gold: #6420ad; --gold-hi: #3b0d72; --gold-lo: #b5852a; --red: #c0246f; --red-lo: #d98ab2;
+  --ink: #2b1645; --soft: #5d4a77; --have-soft: #5d4a77; --warn: #8c1450; --fail: #a81860;
+  --m1: #fff3c4; --m2: #efc562; --m3: #c08a30; --m4: #f7d988; --m5: #c08a30; --on-gold: #ffe9a8; --sweep: #fffbe6aa;
+  --petal: #3b0d72; --petal-line: #c9973a; --have-line: #3b0d72; --lit: #fff; --up1: #f0569f; --up2: #b01560; --up-line: #ffd9ea; --heart: #fffdf8; --heart-text: #c9973a;
+  --radius: 2px;
+  --tile-shadow: none; --empty: #cbbadd; --empty-line: transparent; --shine: #fff;
+  --panel: #ffffffb8; --field: #ffffffd9; --float: #fffdfff7; --sheet: url(royal/marble.svg) center / cover; --veil: #12042a99;
+  --lid: linear-gradient(90deg, #ffffff0a, transparent 30% 70%, #0003), linear-gradient(180deg, #4a1590, #2c0a5c 45%, #1c0638); --lid-in: #9a4be088;
+  --shippo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' fill='none' stroke='%23c983ff' stroke-opacity='.085'%3E%3Ccircle r='22'/%3E%3Ccircle cx='44' r='22'/%3E%3Ccircle cy='44' r='22'/%3E%3Ccircle cx='44' cy='44' r='22'/%3E%3Ccircle cx='22' cy='22' r='22'/%3E%3C/svg%3E");
+  --glow: var(--shippo), radial-gradient(75% 80% at 64% 40%, #4d1a88 0%, #301057 48%, #1a0735 100%);
+  --glow-setup: var(--glow);
+  --book: "Palatino Linotype", Palatino, "Book Antiqua", Mincho, serif;
+}
+[data-theme="royal"] :is(h1, h2) { font-family: var(--book); font-weight: 700; color: #4f1391; letter-spacing: .01em; }
+[data-theme="royal"] .bar { --soft: #d9c5ee; --gold: #f0cd78; --gold-hi: #ffe9a8; --ink: #fff; }
+[data-theme="royal"] :focus-visible { outline-color: #9a4be0; }
+[data-theme="royal"] .bar :focus-visible { outline-color: #ffe9a8; }
+
+/* Lacquer buttons with gold writing */
+[data-theme="royal"] .gold { background: linear-gradient(180deg, #8238cf, #5a169f 45%, #3b0d72); box-shadow: inset 0 0 0 1px #d4a546, inset 0 0 0 3px #3b0d72, 0 5px 14px #3b0d7244; }
+[data-theme="royal"] .gold:disabled { color: #5d4a77; background: var(--lacquer); box-shadow: inset 0 0 0 1px var(--edge); }
+[data-theme="royal"] .switch input { background-color: #fff; }
+[data-theme="royal"] .switch input:checked { background-color: #6420ad; }
+
+/* A framed slab of white marble, under the wisteria */
+[data-theme="royal"] .slab { position: absolute; inset: 0; border: 42px solid transparent; border-image: url(royal/frame.svg) 42; isolation: isolate; box-shadow: 0 8px 22px #0c021c88; }
+[data-theme="royal"] .slab::before { content: ""; position: absolute; inset: -36px; z-index: -1; background: url(royal/marble.svg) center / cover; }
+[data-theme="royal"] #side { margin: 4px 8px 0 20px; height: calc(100% - 24px); padding: 24px 28px 26px; isolation: isolate; }
+[data-theme="royal"] #side > .slab { z-index: -1; }
+[data-theme="royal"] #suite { padding: 64px 0 0; }
+[data-theme="royal"] #crest { width: min(100%, 300px, 40vh); filter: drop-shadow(0 6px 14px #3b0d7240); }
+@media (max-height: 740px) { [data-theme="royal"] #suite { padding-top: 34px; } [data-theme="royal"] #crest { width: min(100%, 33vh); } }
+[data-theme="royal"] #suite .gold { flex-shrink: 0; }
+[data-theme="royal"] #subline { font: 15px/1.4 var(--book); }
+[data-theme="royal"] #detail .big { font-size: 0; width: 132px; height: 132px; background: #1c0638; -webkit-mask: var(--brush) center / contain no-repeat; mask: var(--brush) center / contain no-repeat; margin-left: -6px; }
+[data-theme="royal"] #detail .english { font: italic 18px/1.3 var(--book); color: #7d2fc4; }
+[data-theme="royal"] #detail summary { color: #6420ad; }
+[data-theme="royal"] #detail .warn { background: #c0246f14; }
+
+/* The crest's round window, its petals' names and its heart */
+.crest .name { font: 800 13px Mincho, serif; fill: #ecd9ff; text-anchor: middle; pointer-events: none; }
+.crest .name.one { font-size: 17px; }
+.crest .petal.have + .name { fill: #1c0638; }
+.crest .petal.update + .name { fill: #fff; }
+
+/* The apps hang in rows, as on the profile. app.js picks the rows. */
+[data-theme="royal"] #grid { gap: 0; padding: 0 20px 18px 10px; grid-auto-rows: minmax(0, 1fr); overflow: hidden; }
+[data-theme="royal"] .tile { container-type: size; justify-self: center; align-self: center; width: var(--wide); height: calc(var(--wide) * 1.4634); padding: 0; overflow: visible; border: 0 !important; border-radius: 0; background: url(royal/scroll.svg) center / 100% 100% no-repeat !important; box-shadow: none !important; transform-origin: 50% 2%; animation: unroll .8s var(--ease) backwards, hang 4.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * 45ms + var(--wait, 0ms)), calc(var(--i) * -1.37s); filter: drop-shadow(0 7px 9px #0c021c80); color: var(--ink); }
+[data-theme="royal"] .tile:hover { transform: translateY(-3px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+/* The paper */
+[data-theme="royal"] .tile::before { inset: auto; left: 8.2%; top: 15.5%; width: 83.6%; height: 74%; z-index: -1; opacity: 1; background: linear-gradient(140deg, #ece5f3, #ddd1ea); transition: none; }
+[data-theme="royal"] .tile.have::before, [data-theme="royal"] .tile.working::before { background: linear-gradient(140deg, #fffdf8, #f1eaf6); }
+[data-theme="royal"] .tile:not(.have):not(.working):hover::before { background: linear-gradient(140deg, #f7f2fb, #e8ddf3); }
+[data-theme="royal"] .tile.picked::before { background: linear-gradient(140deg, #fffaea, #f9e6b4) !important; }
+[data-theme="royal"] .tile.update::before { background: linear-gradient(150deg, #e0478f, #b01b65 55%, #8a0f4c); }
+[data-theme="royal"] .tile.shown::after { content: ""; position: absolute; left: 7%; top: 14.6%; width: 86%; height: 75.8%; box-shadow: 0 0 0 2px #ffe08a, 0 0 18px #ffd35c99; pointer-events: none; }
+[data-theme="royal"] .tile.done-now::after { inset: auto; left: 8.2%; top: 15.5%; width: 83.6%; height: 74%; animation-name: sheen; }
+@keyframes sheen { from { opacity: 0; } 40% { opacity: 1; } to { opacity: 0; } }
+/* Ink rises through the kanji, and the gold ring is painted round it */
+[data-theme="royal"] .tile .kanji { position: absolute; left: 50%; top: 19.8%; width: 50cqw; height: 50cqw; margin-left: -25cqw; padding: 0; font-size: 0; -webkit-text-stroke: 0; -webkit-background-clip: border-box; background-clip: border-box; background-image: linear-gradient(0deg, #1c0638 50%, var(--empty) 50%); background-size: 100% 200%; background-position: 0 calc(var(--fill, 0) * 100%); -webkit-mask: var(--brush) center / contain no-repeat; mask: var(--brush) center / contain no-repeat; }
+[data-theme="royal"] .tile .ring { position: absolute; left: 50%; top: 16.6%; width: 59cqw; height: 59cqw; margin-left: -29.5cqw; background: conic-gradient(from 4deg, transparent calc(var(--done, 0) * 100%), #cdbce0 0), conic-gradient(from 4deg, #fbe3a0, #b17d2a 22%, #f3d078 48%, #96681f 72%, #eac76e); -webkit-mask: url(royal/ring.svg) center / contain; mask: url(royal/ring.svg) center / contain; }
+[data-theme="royal"] .tile.have .ring { --done: 1; }
+[data-theme="royal"] .tile.working .ring { --done: var(--pct, 0); }
+[data-theme="royal"] .tile.picked .ring { --done: 1; }
+[data-theme="royal"] .tile.picked .kanji { --empty: #6420ad; }
+[data-theme="royal"] .tile.installing .kanji { animation: ink 1.2s ease-in-out infinite alternate; }
+@keyframes ink { to { opacity: .45; } }
+[data-theme="royal"] .tile .icon { right: 10.5%; top: 17%; width: 13.5cqw; height: 13.5cqw; border-radius: 3cqw; }
+[data-theme="royal"] .tile:not(.have) .icon { filter: saturate(.7) opacity(.75); }
+[data-theme="royal"] .tile .who { position: absolute; left: 9.5%; right: 9.5%; top: 58.5%; bottom: 12.6%; display: flex; flex-direction: column; align-items: center; text-align: center; }
+[data-theme="royal"] .tile .name { font: 700 clamp(13px, 10.4cqw, 26px)/1.15 var(--book); letter-spacing: .11em; margin-right: -.11em; text-transform: uppercase; color: #55159c; }
+[data-theme="royal"] .tile .english { font: italic clamp(12px, 8cqw, 19px)/1.15 var(--book); color: #6d25b4; white-space: normal; text-wrap: balance; overflow: visible; }
+[data-theme="royal"] .tile .state { margin-top: auto; align-self: center; font: 600 clamp(11.5px, 7cqw, 16px)/1.2 Plex, sans-serif; color: #5d4a77; }
+[data-theme="royal"] .tile.have .state { color: #7a5208; }
+[data-theme="royal"] .tile:is(.picked, .working) .state { color: #55159c; }
+[data-theme="royal"] .tile.failed .state { color: #a81860; }
+[data-theme="royal"] .tile.update :is(.name, .english, .state) { color: #fff; }
+[data-theme="royal"] .tile.update .kanji { background: #fff; }
+[data-theme="royal"] .tile.working.update::before { background: linear-gradient(140deg, #fffdf8, #f1eaf6); }
+[data-theme="royal"] .tile.working.update :is(.name, .english, .state) { color: #55159c; }
+[data-theme="royal"] .tile.working.update .kanji { background: linear-gradient(0deg, #1c0638 50%, var(--empty) 50%) 0 calc(var(--fill, 0) * 100%) / 100% 200%; }
+/* Small scrolls need the room for a description on two lines */
+@container (max-width: 140px) {
+  [data-theme="royal"] .tile .kanji { top: 19%; width: 43cqw; height: 43cqw; margin-left: -21.5cqw; }
+  [data-theme="royal"] .tile .ring { top: 16.2%; width: 51cqw; height: 51cqw; margin-left: -25.5cqw; }
+  [data-theme="royal"] .tile .who { top: 51.5%; bottom: 11.6%; }
+}
+.tile .ring, .slab { display: none; }
+[data-theme="royal"] :is(.tile .ring, .slab) { display: block; }
+
+/* The setup window is one framed slab */
+[data-theme="royal"] body > .slab .vines { right: 62px; }
+[data-theme="royal"] body:has(#box)::after { content: none; }
+[data-theme="royal"] body:has(#box) .bar { --soft: #5d4a77; --ink: #2b1645; --gold: #6420ad; --gold-hi: #3b0d72; }
+
+.swatch[data-theme="royal"] { background: url(royal/marble.svg) center / cover; --ink: #2b1645; }
+
+/* The small movements of the GitHub profile. motion.css has the ones that every theme shares. */
+@property --done { syntax: '<number>'; inherits: false; initial-value: 0; }
+.scenery, .scenery i, .sea, .sea i { position: absolute; display: block; }
+.scenery { inset: -36px; z-index: -1; overflow: hidden; }
+
+/* Light runs along the marble's gold */
+.scenery .vein { --veins: url(royal/veins.svg); }
+
+/* Wisteria in a breeze */
+.vines { right: 14px; top: 5px; width: 168px; height: 170px; }
+.vines::after { content: ""; position: absolute; inset: 0; background: url(royal/leaves.svg) top / 100% no-repeat; }
+.vines i { transform-origin: 50% 0; animation: breeze 5s ease-in-out infinite alternate; background: center / 100% 100%; }
+.vines i:nth-child(1) { left: 6px; width: 31px; height: 47px; background-image: url(royal/vine0.svg); animation-duration: 4.4s; }
+.vines i:nth-child(2) { left: 37px; width: 37px; height: 75px; background-image: url(royal/vine1.svg); animation-delay: -1.3s; }
+.vines i:nth-child(3) { left: 73px; width: 42px; height: 98px; background-image: url(royal/vine2.svg); animation-duration: 5.8s; animation-delay: -2.6s; }
+.vines i:nth-child(4) { left: 109px; width: 51px; height: 147px; background-image: url(royal/vine0.svg); animation-duration: 6.5s; animation-delay: -3.9s; }
+@keyframes breeze { from { rotate: -3.5deg; } to { rotate: 3.5deg; } }
+
+/* Gold mist and a paper crane, behind the crest only */
+.mist { width: 150px; height: 30px; background: url(royal/mist.svg) center / contain no-repeat; animation: drift 13s ease-in-out infinite alternate; transition: opacity .25s; }
+.mist:nth-of-type(2) { left: -52px; top: 23%; }
+.mist:nth-of-type(3) { right: -58px; top: 50%; animation-delay: -8s; }
+.crane { left: 34px; top: 36px; width: 78px; height: 56px; background: url(royal/crane.svg) center / contain no-repeat; animation: glide 5s ease-in-out infinite alternate; transition: opacity .25s; }
+@keyframes drift { from { transform: translateX(-12px); } to { transform: translateX(12px); } }
+@keyframes glide { from { transform: translate(-9px, 4px) rotate(-3deg); } to { transform: translate(9px, -5px) rotate(3deg); } }
+#side:has(#suite[hidden]) :is(.mist, .crane) { opacity: 0; }
+@media (max-height: 740px) { #side .crane, #side .mist:nth-of-type(3) { display: none; } }
+body > .slab .crane { left: 15%; top: 84px; }
+
+/* A sea along the bottom of the window */
+[data-theme="royal"] #scene { width: 100%; aspect-ratio: auto; -webkit-mask: none; mask: none; }
+.sea { left: 0; right: 0; bottom: 0; height: 46px; overflow: hidden; opacity: .75; }
+.sea i { left: -30px; right: -30px; height: 46px; background: url(royal/wave.svg) repeat-x; animation: lap 4.5s ease-in-out infinite alternate; }
+.sea i:nth-child(1) { top: 5px; }
+.sea i:nth-child(2) { top: 16px; background-position: 22px 0; animation-delay: -1.7s; }
+.sea i:nth-child(3) { top: 27px; animation-delay: -3.4s; }
+@keyframes lap { from { transform: translate(-7px, 0); } to { transform: translate(7px, -3px); } }
+
+/* The scrolls unroll, then hang in the same breeze */
+@keyframes unroll { from { clip-path: inset(-20px -20px 81% -20px); } to { clip-path: inset(-20px -20px 3% -20px); } }
+@keyframes hang { from { rotate: -.6deg; } to { rotate: .6deg; } }
+[data-theme="royal"] .tile .play { inset: auto 0; top: 92.1%; height: 5.85%; opacity: 1; background: url(royal/roller.svg) center / 100% 100%; animation: roll .8s var(--ease) backwards; animation-delay: calc(var(--i) * 45ms + var(--wait, 0ms)); }
+@keyframes roll { from { transform: translateY(-114cqw); } }
+[data-theme="royal"] .tile:is(:hover, :focus-visible) { animation-play-state: running, paused; }
+/* Ink wells up, and the ring is painted. Pointing at an app paints it again. */
+[data-theme="royal"] .tile .ring { transition: --done .3s linear; }
+.first[data-theme="royal"] .tile.have .ring { animation: paint 1s ease-in-out backwards; animation-delay: calc(var(--i) * 60ms + 650ms + var(--wait, 0ms)); }
+[data-theme="royal"] .tile.update .kanji { animation: none !important; }
+[data-theme="royal"] .tile:is(.have:hover, .done-now) .ring { animation: again .9s ease-in-out; }
+@keyframes paint { from { --done: 0; } }
+@keyframes again { from { --done: 0; } }
+/* An update glows like a lantern */
+[data-theme="royal"] .tile.update:not(.working)::before { animation: lantern 5s ease-in-out infinite; }
+@keyframes lantern { 30% { filter: brightness(1.12); } 55% { filter: brightness(1.03); } 75% { filter: brightness(1.09); } }
+
+/* The names on the petals change colour as they light up. The kanji stay upright: the light goes round instead. */
+[data-theme="royal"] .checking .crest .petals { animation: none; }
+[data-theme="royal"] #crest.checking .glint { animation: glance 1.3s linear infinite; animation-delay: calc(var(--k) * 100ms - 1.3s); }
+.first[data-theme="royal"] #suite .petal:is(.have, .update) + .name { animation: named .5s linear backwards; animation-delay: calc(var(--k) * 90ms + 500ms + var(--wait, 0ms)); }
+@keyframes glance { 0%, 45%, to { opacity: 0; } 18% { opacity: .65; } }
+@keyframes named { 0%, 49% { fill: #ecd9ff; } 50% { fill: #1c0638; } }
+[data-theme="royal"] { --title: #4f1391; --title-lit: #d08bff; }
+[data-theme="royal"] #whisper { font-family: var(--book); --gold: #3b0d72; --have-soft: #7a5208; }
+[data-theme="royal"] #whisper em { font-style: italic; }
+.asleep[data-theme="royal"] .tile.update::before { animation-play-state: paused; }
+.asleep[data-theme="royal"] .tile { animation-play-state: running, paused; }

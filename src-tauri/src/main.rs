@@ -37,13 +37,28 @@ pub struct Prefs {
     motion: bool,
     /// One of ui/themes.js. The page falls back to the first for a name it doesn't know.
     theme: String,
+    /// Settings from before 0.5 don't have this. See [`Prefs::moved`].
+    #[serde(default)]
+    royal: bool,
     /// Where an app without a setup lives, by id.
     paths: HashMap<String, String>,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { check_on_open: true, opening: true, motion: true, theme: "lacquer".into(), paths: HashMap::new() }
+        Prefs { check_on_open: true, opening: true, motion: true, theme: "royal".into(), royal: true, paths: HashMap::new() }
+    }
+}
+
+impl Prefs {
+    /// Royal Wisteria took over from Lacquer as the first theme. Lacquer in older settings was
+    /// that default, so it moves along once. Any other theme was chosen and stays.
+    fn moved(mut self) -> Self {
+        if !self.royal && self.theme == "lacquer" {
+            self.theme = "royal".into();
+        }
+        self.royal = true;
+        self
     }
 }
 
@@ -351,7 +366,7 @@ fn main() {
             }
         });
     }
-    let prefs: Prefs = load("settings.json");
+    let prefs = load::<Prefs>("settings.json").moved();
     // The window's own colour, seen for a moment while it grows: --black in ui/themes.css.
     let (r, g, b) = match prefs.theme.as_str() {
         "yozakura" => (13, 10, 28),
@@ -361,7 +376,8 @@ fn main() {
         "dennou" => (7, 7, 15),
         "kintsugi" => (227, 231, 230),
         "suiboku" => (236, 232, 222),
-        _ => (10, 6, 6),
+        "lacquer" => (10, 6, 6),
+        _ => (26, 7, 53),
     };
     builder
         .manage(Hub { prefs: Mutex::new(prefs), known: Mutex::new(load("releases.json")), queue: Default::default() })
@@ -406,6 +422,19 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_old_default_theme_moves() {
+        let theme = |json: &str| serde_json::from_str::<Prefs>(json).unwrap().moved().theme;
+        assert_eq!(theme("{}"), "royal");
+        assert_eq!(theme(r#"{"theme": "lacquer"}"#), "royal");
+        assert_eq!(theme(r#"{"theme": "hotaru"}"#), "hotaru");
+        assert_eq!(theme(r#"{"theme": "lacquer", "royal": true}"#), "lacquer");
+        // What set_prefs saves after Lacquer was picked again
+        let mut p = serde_json::from_str::<Prefs>(r#"{"theme": "lacquer"}"#).unwrap().moved();
+        p.theme = "lacquer".into();
+        assert_eq!(theme(&serde_json::to_string(&p).unwrap()), "lacquer");
+    }
 
     #[test]
     fn the_view_is_built_without_waiting_for_itself() {

@@ -1,0 +1,93 @@
+/* The small movements of every theme. Most only move, turn or fade a finished picture, which the graphics card does
+   by itself, and the endless ones rest while another window is in use (.asleep, from lacquer.js). */
+#scene > * { position: absolute; display: block; }
+#scene > svg { inset: 0; }
+
+/* ---- The crest blooms petal by petal. Every eleven seconds a wave of light (.gleam) passes over
+   the crest, the lettering and the tiles; nothing of it runs in between. */
+.glint { opacity: 0; fill: #fffbe6; fill-rule: evenodd; pointer-events: none; }
+.gleam #crest .glint { animation: glint .9s ease-in-out backwards; animation-delay: calc(var(--k) * 110ms); }
+.first #suite .petal:is(.have, .update) { animation: bloom .5s linear backwards; animation-delay: calc(var(--k) * 90ms + 500ms + var(--wait, 0ms)); }
+@keyframes glint { 40% { opacity: .55; } }
+@keyframes bloom { 0%, 49% { fill: var(--petal); stroke: var(--petal-line); } 50% { fill: var(--m1); } }
+.swatch .petals { transition: rotate .7s var(--ease); transform-origin: 0 0; }
+.swatch:hover .petals { rotate: 45deg; }
+
+/* ---- Light passes over the lettering */
+:root { --title: var(--ink); --title-lit: var(--m3); }
+:is(#headline, #detail h1) { padding-bottom: .22em; margin-bottom: -.22em; color: transparent; background: linear-gradient(105deg, var(--title) 45%, var(--title-lit) 50%, var(--title) 55%) 100% 0 / 400% 100%; -webkit-background-clip: text; background-clip: text; }
+.gleam :is(#headline, #detail h1) { animation: shine 2.6s .3s ease-in-out; }
+@keyframes shine { to { background-position: 0 0; } }
+[data-theme="dennou"] :is(#headline, #detail h1) { text-shadow: none; filter: drop-shadow(0 0 9px #4be9f577); }
+#detail .big.fresh { animation: brush .7s var(--ease) backwards; }
+@keyframes brush { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ---- The apps take turns, each with what its name means */
+#whisper { height: 26px; font-size: 14px; line-height: 26px; color: var(--soft); white-space: nowrap; }
+#whisper > span { display: inline-flex; gap: 9px; align-items: baseline; animation: turn-in 3.2s both; }
+#whisper b { font: 800 16px Mincho, serif; color: var(--gold); }
+#whisper b + span { font-weight: 600; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--have-soft); }
+#whisper em { font-style: normal; }
+@keyframes turn-in { 0% { opacity: 0; transform: translateY(7px); } 14%, 86% { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-7px); } }
+@media (max-height: 740px) { #whisper { display: none; } }
+.still #whisper { visibility: hidden; }
+
+/* ---- The tiles: gold wells up at the start, light crosses what you have, and an update breathes */
+.first .tile.have .kanji { animation: well .8s ease-out backwards; animation-delay: calc(var(--i) * 60ms + 450ms + var(--wait, 0ms)); }
+@keyframes well { from { background-position: 0 0; } }
+.tile .icon { transition: transform .25s var(--ease); }
+.tile:hover .icon { transform: translateY(-2px) scale(1.07); }
+.tile .play { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.gleam:not([data-theme="royal"]) .tile.have:not(.update) .play { background: linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--sweep) 24%, transparent) 50%, transparent 60%); animation: cross 1.7s ease-in-out; animation-delay: calc(var(--i) * 130ms); }
+:root:not([data-theme="royal"]) .tile.update .play { background: radial-gradient(85% 120% at 50% 115%, color-mix(in srgb, var(--up1) 42%, transparent), transparent 75%); animation: breathe 2.6s ease-in-out infinite alternate; }
+@keyframes cross { from { opacity: 1; transform: translateX(-100%); } to { opacity: 1; transform: translateX(100%); } }
+@keyframes breathe { to { opacity: 1; } }
+
+/* ---- Lacquer: candlelight on the red lining */
+.ember { left: -20%; top: 5%; width: 130%; height: 75%; background: radial-gradient(closest-side, #a3231855, transparent); animation: candle 7s ease-in-out infinite; }
+@keyframes candle { 0%, to { opacity: .25; transform: none; } 30% { opacity: .9; } 48% { opacity: .55; transform: scale(1.05); } 70% { opacity: 1; } }
+
+/* ---- Branches, leaves and a pine in the wind */
+.bough { transform-origin: 104% 0; animation: bough 6.5s ease-in-out infinite alternate; }
+.bough.low { transform-origin: -3% 93%; animation-duration: 5.6s; animation-delay: -2s; }
+@keyframes bough { from { rotate: -.7deg; } to { rotate: .8deg; } }
+.leaves { transform-origin: 8% 0; animation: rustle 5s ease-in-out infinite alternate; }
+.leaves.far { transform-origin: 96% 0; animation-duration: 6.4s; animation-delay: -3s; }
+@keyframes rustle { from { transform: rotate(-1.4deg) translateX(-2px); } to { transform: rotate(1.6deg) translateX(3px); } }
+.pine { transform-origin: 5% 85%; animation: rustle 6s ease-in-out infinite alternate; }
+
+/* ---- Indigo: the sea laps, band by band */
+.tide { animation: tide 4.5s ease-in-out infinite alternate; }
+.tide:nth-of-type(3) { animation-delay: -1.5s; } .tide:nth-of-type(4) { animation-delay: -3s; } .tide:nth-of-type(5) { animation-delay: -4.5s; } .tide:nth-of-type(6) { animation-delay: -6s; } .tide:nth-of-type(7) { animation-delay: -7.5s; }
+@keyframes tide { from { transform: translate(-6px, 1px); } to { transform: translate(6px, -3px); } }
+
+/* ---- Moon, sun and stars */
+.halo { animation: halo 6s ease-in-out infinite alternate; }
+@keyframes halo { from { opacity: .4; } to { opacity: 1; } }
+.stars { animation: halo 2.8s ease-in-out infinite alternate; }
+.stars:nth-of-type(2n) { animation-duration: 3.7s; animation-delay: -1.4s; }
+.stars:nth-of-type(3n) { animation-duration: 4.6s; animation-delay: -3.1s; }
+
+/* ---- Mist over the hills */
+.haze { left: -30%; top: 59%; width: 130%; height: 11%; background: radial-gradient(closest-side, #e6f0fb66, transparent); animation: haze 19s ease-in-out infinite alternate; }
+.haze ~ .haze { top: 78%; left: 5%; animation-duration: 25s; animation-direction: alternate-reverse; }
+[data-theme="yozakura"] .haze { left: -22%; top: 13%; width: 70%; height: 6%; background: radial-gradient(closest-side, #3a2c6699, transparent); }
+[data-theme="suiboku"] .haze { height: 13%; background: radial-gradient(closest-side, #f7f4ebf2, transparent); }
+@keyframes haze { from { transform: translateX(-9%); } to { transform: translateX(16%); } }
+.birds { animation: birds 21s ease-in-out infinite alternate; }
+@keyframes birds { from { transform: translate(-3%, 1%); } 40% { transform: translate(9%, -1.2%); } to { transform: translate(24%, .6%); } }
+
+/* ---- Neon Rain: signs that hum, and the lights of a train */
+.neon { animation: neon 9s ease-in-out infinite; }
+.neon:nth-of-type(2n) { animation-duration: 13s; animation-delay: -5s; }
+@keyframes neon { 0%, 60%, 71%, to { opacity: 1; } 30% { opacity: .78; } 64% { opacity: .45; } 67% { opacity: .85; } 69% { opacity: .6; } }
+.train { left: -60%; top: 84.2%; width: 58%; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, #ffdf9acc 0 9px, transparent 9px 15px); -webkit-mask: linear-gradient(90deg, transparent, #000 30%); mask: linear-gradient(90deg, transparent, #000 30%); animation: train 13s linear infinite; }
+@keyframes train { to { transform: translateX(290%); } 45% { transform: translateX(290%); } }
+
+/* ---- Light runs along gold veins */
+.vein { inset: 0; overflow: hidden; -webkit-mask: var(--veins) center / cover; mask: var(--veins) center / cover; }
+#scene .vein { -webkit-mask: var(--veins) 0 0 / 100% 100%; mask: var(--veins) 0 0 / 100% 100%; }
+.vein::before { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 42%, #fffdf0 50%, transparent 58%); animation: run 8s ease-in-out infinite; }
+@keyframes run { from { transform: translateX(-100%); } 70%, to { transform: translateX(100%); } }
+
+.asleep :is(#scene, .slab) :is(*, *::before), .asleep :is(.glint, .petals, #headline, #detail h1, .tile .play) { animation-play-state: paused !important; }

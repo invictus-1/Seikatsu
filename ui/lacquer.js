@@ -11,22 +11,25 @@ export const now = () => theme(root.dataset.theme);
 export function wear(id, air) {
   const t = theme(id);
   root.dataset.theme = t.id;
-  document.getElementById('scene').innerHTML = `<svg viewBox="0 0 420 760" preserveAspectRatio="xMinYMax slice">${t.scene()}</svg>`;
+  document.getElementById('scene').innerHTML = t.scene() + (t.sea ?? '');
+  document.querySelector('.slab').innerHTML = t.scenery ?? '';
   air.change(t.air);
 }
 
 let made = 0;
-/** A family crest with one petal for each entry of `kinds`: 'have', 'update' or ''. */
-export function crest(kinds, t = now()) {
+/** A name upright on its petal. */
+const label = (kanji, deg, i) => `<text style="--k:${i}" class="name${kanji.length < 2 ? ' one' : ''}" x="${(71 * Math.sin(deg * Math.PI / 180)).toFixed(1)}" y="${(-71 * Math.cos(deg * Math.PI / 180) + 4.8).toFixed(1)}">${kanji}</text>`;
+/** A family crest with one petal for each entry of `kinds`: 'have', 'update' or ''. `names` are the apps' kanji. */
+export function crest(kinds, t = now(), names = [], shine = true) {
   const turn = (i) => `rotate(${(360 / kinds.length) * i})`, id = ++made, d = t.petal(kinds.length);
   const stops = (...l) => l.map(([at, c]) => `<stop offset="${at}" style="stop-color:var(${c})"/>`).join('');
   return `<svg class="crest" viewBox="-104 -104 208 208" aria-hidden="true" style="--leaf-fill:url(#leaf${id});--shu-fill:url(#shu${id})"><defs>
 <linearGradient id="leaf${id}" x1="0" y1="0" x2="1" y2="1">${stops([0, '--m1'], [.35, '--m2'], [.62, '--m5'], [1, '--m4'])}</linearGradient>
-<linearGradient id="shu${id}" x1="0" y1="0" x2="0" y2="1">${stops([0, '--up1'], [1, '--up2'])}</linearGradient></defs>
+<linearGradient id="shu${id}" x1="0" y1="0" x2="0" y2="1">${stops([0, '--up1'], [1, '--up2'])}</linearGradient>${t.defs ?? ''}</defs>${t.back ?? ''}
 <circle r="102" fill="none" stroke="url(#leaf${id})" stroke-width="1.6"/><circle r="98.5" fill="none" stroke="var(--gold-lo)" stroke-width=".5"/>
-<g class="petals">${kinds.map((k, i) => `<path class="petal ${k}" data-i="${i}" transform="${turn(i)}" d="${d}"/>`).join('')}</g>
+<g class="petals">${kinds.map((k, i) => `<path class="petal ${k}" style="--k:${i}" data-i="${i}" transform="${turn(i)}" d="${d}"/>${t.names && names[i] ? label(names[i], 360 / kinds.length * i, i) : ''}${shine ? `<path class="glint" style="--k:${i}" transform="${turn(i)}" d="${d}"/>` : ''}`).join('')}</g>
 <circle r="41" fill="var(--heart)"/><circle r="41" fill="none" stroke="url(#leaf${id})" stroke-width="2"/><circle r="37.5" fill="none" stroke="var(--heart-text)" stroke-width=".5"/>
-<text y="13" textLength="62" lengthAdjust="spacingAndGlyphs" style="font-size:34px">生活</text></svg>`;
+${t.heart ?? '<text y="13" textLength="62" lengthAdjust="spacingAndGlyphs" style="font-size:34px">生活</text>'}</svg>`;
 }
 
 /** Gold dust, snow or whatever the theme has in the air. It stops whenever the window isn't in view or in use. */
@@ -74,11 +77,13 @@ export function dust(canvas) {
   };
   const tick = (now) => {
     frame = requestAnimationFrame(tick);
+    if (now - last < 7) return; // On a fast screen half the frames are plenty for something this slow.
     draw(Math.min(.05, (now - last) / 1000));
     last = now;
   };
   const wake = () => {
     const run = on && !document.hidden && document.hasFocus();
+    root.classList.toggle('asleep', !run);
     if (run && !frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
     if (!run && frame) { cancelAnimationFrame(frame); frame = 0; }
   };
@@ -97,5 +102,12 @@ export function dust(canvas) {
     },
   };
 }
+
+// The wave of light in motion.css
+setInterval(() => {
+  if (root.matches('.still, .asleep')) return;
+  root.classList.add('gleam');
+  setTimeout(() => root.classList.remove('gleam'), 3600);
+}, 11000);
 
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

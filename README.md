@@ -8,23 +8,23 @@
 
 Free · No account · No administrator needed
 
-<img src="docs/seikatsu.webp" width="900" alt="Seikatsu's lacquer lid opens, four apps are chosen, each kanji fills with gold as its app downloads and installs, and the window changes theme from blossom to porcelain to neon">
+<img src="docs/seikatsu.webp" width="900" alt="Seikatsu's purple lacquer lid opens, four apps are chosen, ink rises through each scroll's kanji as its app downloads and installs, and the window changes theme">
 
 </div>
 
 ## One window for everything
 
-- 🔴 **See every update at once.** A red tile means an update is ready. **Update all** takes care of the lot, so you don't have to open each app.
+- 🔴 **See every update at once.** A pink scroll means an update is ready. **Update all** takes care of the lot, so you don't have to open each app.
 - 🏮 **Choose what you want.** Take one app or the whole set. They download together and install one by one.
 - 🌸 **Watch the crest fill.** Every app is a petal, and it lights up once the app is yours.
 - 🗝️ **Open, read, remove.** Select an app to open it or its settings, see what's new or uninstall it.
 - 🖋️ **Find a note.** With Zakki installed, type a word to search your notes, and click one to open it. The search stays on your PC.
 
-## Eight themes
+## Nine themes
 
-Each one has its own crest, scenery and material, and something of its own drifting by: petals, snow, rain or fireflies. Pick one in **Preferences**.
+Seikatsu opens in **Royal Wisteria**: white marble, purple lacquer, and every app on its own hanging scroll. Each theme has its own crest, scenery and material, and something of its own drifting by: petals, snow, rain or fireflies. Pick one in **Preferences**.
 
-<div align="center"><img src="docs/themes.webp" width="100%" alt="Seikatsu in its eight themes: Lacquer, Night Blossom, Indigo, Fireflies, Snow Country, Neon Rain, Kintsugi, and Ink and Paper"></div>
+<div align="center"><img src="docs/themes.webp" width="100%" alt="Seikatsu in its nine themes: Royal Wisteria, Lacquer, Night Blossom, Indigo, Fireflies, Snow Country, Neon Rain, Kintsugi, and Ink and Paper"></div>
 
 ## The suite
 
@@ -34,7 +34,7 @@ Every app has its own page, with its own download and a place to report problems
 
 <a href="https://github.com/invictus-1/Hizou"><img src="docs/apps/hizou.svg" width="32%" alt="Hizou: Image &amp; Video Library"></a> <a href="https://github.com/invictus-1/Tasogare"><img src="docs/apps/tasogare.svg" width="32%" alt="Tasogare: AI Writing Studio"></a> <a href="https://github.com/invictus-1/Doga"><img src="docs/apps/doga.svg" width="32%" alt="Dōga: Video Player"></a><br>
 <a href="https://github.com/invictus-1/Ongaku"><img src="docs/apps/ongaku.svg" width="32%" alt="Ongaku: Music &amp; Audiobook Player"></a> <a href="https://github.com/invictus-1/Kanade"><img src="docs/apps/kanade.svg" width="32%" alt="Kanade: Piano Learning"></a> <a href="https://github.com/invictus-1/gazou"><img src="docs/apps/gazou.svg" width="32%" alt="Gazou: Image Viewer"></a><br>
-<a href="https://github.com/invictus-1/Shorui"><img src="docs/apps/shorui.svg" width="32%" alt="Shorui: PDF Reader &amp; Editor"></a> <a href="https://github.com/invictus-1/Shoko"><img src="docs/apps/shoko.svg" width="32%" alt="Shoko: File Archiver"></a> <a href="https://github.com/invictus-1/Katsudo"><img src="docs/apps/katsudo.svg" width="32%" alt="Katsudō: Activity Tracker"></a><br>
+<a href="https://github.com/invictus-1/Shorui"><img src="docs/apps/shorui.svg" width="32%" alt="Shorui: PDF &amp; Book Reader"></a> <a href="https://github.com/invictus-1/Shoko"><img src="docs/apps/shoko.svg" width="32%" alt="Shoko: File Archiver"></a> <a href="https://github.com/invictus-1/Katsudo"><img src="docs/apps/katsudo.svg" width="32%" alt="Katsudō: Activity Tracker"></a><br>
 <a href="https://github.com/invictus-1/Saihai"><img src="docs/apps/saihai.svg" width="32%" alt="Saihai: Task Manager"></a> <a href="https://github.com/invictus-1/Zakki"><img src="docs/apps/zakki.svg" width="32%" alt="Zakki: Notes &amp; Text Editor"></a> <a href="https://github.com/invictus-1/Kura"><img src="docs/apps/kura.svg" width="32%" alt="Kura: Game Shelf"></a><br>
 <a href="https://github.com/invictus-1/Tenki"><img src="docs/apps/tenki.svg" width="32%" alt="Tenki: Weather"></a>
 
@@ -48,7 +48,7 @@ Every app has its own page, with its own download and a place to report problems
 
 Made for Windows 10 and 11, 64-bit. Removing Seikatsu leaves your apps alone.
 
-<div align="center"><img src="docs/setup.png" width="640" alt="Seikatsu's setup window, with a dark crest waiting to bloom"></div>
+<div align="center"><img src="docs/setup.png" width="640" alt="Seikatsu's setup window, white marble under wisteria, with a dark crest waiting to bloom"></div>
 
 ## What it checks before running anything
 
