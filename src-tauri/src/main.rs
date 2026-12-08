@@ -323,6 +323,11 @@ fn setup_launch(app: AppHandle) -> Result<(), String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = setup::mode(&args, &std::env::current_exe().unwrap_or_default());
+    if mode != setup::Mode::Hub {
+        // A setup sits among other downloads: no DLL from beside it.
+        use windows_sys::Win32::System::LibraryLoader::{SetDefaultDllDirectories, LOAD_LIBRARY_SEARCH_SYSTEM32};
+        unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
+    }
     if !webview2::ensure("Seikatsu", false) {
         std::process::exit(1);
     }

@@ -188,11 +188,20 @@ pub fn verify(app: &App, r: &Release, data: &[u8], sig: Option<&[u8]>) -> Result
     let bad = || "The signature check failed, so nothing was run.".to_string();
     match app.signed {
         Signed::No => Ok(()),
-        Signed::Minisign(key) => {
+        Signed::Minisign(_) | Signed::MinisignEither(..) => {
+            let (key, next) = match app.signed {
+                Signed::MinisignEither(a, b) => (a, Some(b)),
+                Signed::Minisign(a) => (a, None),
+                _ => return Err(bad()),
+            };
             let text = |b64: &[u8]| String::from_utf8(base64::engine::general_purpose::STANDARD.decode(b64.trim_ascii()).ok()?).ok();
-            let key = text(key.as_bytes()).and_then(|k| minisign_verify::PublicKey::decode(&k).ok()).ok_or_else(bad)?;
             let sig = sig.and_then(text).and_then(|s| minisign_verify::Signature::decode(&s).ok()).ok_or_else(bad)?;
-            key.verify(data, &sig, false).map_err(|_| bad())?;
+            let made_with = |key: &str| {
+                text(key.as_bytes()).and_then(|k| minisign_verify::PublicKey::decode(&k).ok()).is_some_and(|k| k.verify(data, &sig, false).is_ok())
+            };
+            if !made_with(key) && !next.is_some_and(made_with) {
+                return Err(bad());
+            }
             // The signature names the file it was made for, so an old setup can't pose as a new one.
             let named = sig.trusted_comment().split('\t').find_map(|p| p.trim().strip_prefix("file:"));
             let name = app.asset.trim_end_matches(['-', '.']);

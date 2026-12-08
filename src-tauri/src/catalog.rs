@@ -10,6 +10,8 @@ pub enum Signed {
     No,
     /// `tauri signer sign`: a minisign signature, base64.
     Minisign(&'static str),
+    /// The same, from a key or the one that replaces it.
+    MinisignEither(&'static str, &'static str),
     /// Dōga's and Zakki's: ECDSA P-256 over SHA-256, in Windows CNG's layout.
     Ecdsa(&'static [u8]),
 }
@@ -59,7 +61,7 @@ pub const APPS: &[App] = &[
         id: "hizou", kanji: "秘蔵", name: "Hizou", english: "Image & Video Library",
         about: "All your pictures and videos in one private place. It tags them, finds duplicates and remembers what you watched.",
         repo: Some("invictus-1/Hizou"), asset: "Hizou-Setup-", exe: "Hizou.exe", key: "Hizou", dirs: &[r"Programs\Hizou"], update: &["--silent"],
-        settings_since: Some("0.9.0"), least: "0.9.0",
+        settings_since: Some("0.9.0"), least: "0.9.2",
         signed: Signed::Minisign("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEREMjMzQUQwNkFENzc5QzAKUldUQWVkZHEwRG9qM2JVUElSd0g3TTI1ZG5nVEptS1Npc2tsQWFwbk15M2JFSS9SbjZ4MDByZGMK"),
         ..BASE
     },
@@ -68,14 +70,14 @@ pub const APPS: &[App] = &[
         about: "Write long stories and text adventures with Claude or any other model, side by side, on your own PC.",
         repo: Some("invictus-1/Tasogare"), asset: "Tasogare-Setup-", exe: "Tasogare.exe", key: "43b1e405-b21c-5bff-a76f-c9c5e9fa88c1",
         dirs: &[r"Programs\Twilight", r"Programs\Tasogare"], update: &["/S", "--updated"],
-        settings_since: Some("2.1.4"), least: "2.1.4", signed: Signed::Minisign(SUITE),
+        settings_since: Some("2.1.4"), least: "2.1.6", signed: Signed::Minisign(SUITE),
         ..BASE
     },
     App {
         id: "doga", kanji: "動画", name: "Dōga", english: "Video Player",
         about: "Plays a video exactly as it was made, with instant seeking previews and your whole series lined up.",
         repo: Some("invictus-1/Doga"), asset: "Doga-Setup-", exe: "doga.exe", key: "Doga", dirs: &[r"Programs\Doga"], update: &["--update", "--no-open"],
-        settings_since: Some("0.11.0"), least: "0.11.0",
+        settings_since: Some("0.11.0"), least: "0.12.0",
         signed: Signed::Ecdsa(include_bytes!("../doga.pub")),
         ..BASE
     },
@@ -83,7 +85,7 @@ pub const APPS: &[App] = &[
         id: "ongaku", kanji: "音楽", name: "Ongaku", english: "Music & Audiobook Player",
         about: "Gapless, bit-perfect music with synced lyrics, audiobooks and twelve themes that move.",
         repo: Some("invictus-1/Ongaku"), asset: "Ongaku-Setup", exe: "Ongaku.exe", key: "Ongaku", dirs: &[r"Programs\Ongaku"], update: &["--quiet"],
-        settings_since: Some("0.4.0"), least: "0.4.0", signed: Signed::Minisign(SUITE),
+        settings_since: Some("0.4.0"), least: "0.4.2", signed: Signed::Minisign(SUITE),
         ..BASE
     },
     App {
@@ -91,29 +93,30 @@ pub const APPS: &[App] = &[
         about: "Learn any song with falling notes on a real concert grand. It waits for you and scores your playing.",
         repo: Some("invictus-1/Kanade"), asset: "Kanade.Setup.", exe: "kanade.exe", key: "Kanade", dirs: &[r"Programs\Kanade"], update: &["--update"],
         note: "Its setup downloads the pianos, about 1.5 GB.",
-        settings_since: Some("0.3.0"), least: "0.3.0", signed: Signed::Minisign(SUITE),
+        settings_since: Some("0.3.0"), least: "0.3.1", signed: Signed::Minisign(SUITE),
         ..BASE
     },
     App {
         id: "gazou", kanji: "画像", name: "Gazou", english: "Image Viewer",
         about: "Double-click a photo and it is there. Crop, rotate, mark up and sort through a shoot.",
         repo: Some("invictus-1/gazou"), asset: "Gazou-Setup-", exe: "Gazou.exe", key: "Gazou", dirs: &[r"Programs\Gazou"], update: &["--silent"],
-        settings_since: Some("0.6.0"), least: "0.6.0",
-        signed: Signed::Minisign("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyRjg1NDZEQzQ5OTVCMkQKUldRdFc1bkViVlQ0MG9XWlJGclp4Q2I2Y3NzdVc1a2tDVGNONzBRR2tVUWRTTVIrcEluVVZ4dEwK"),
+        settings_since: Some("0.6.0"), least: "0.6.2",
+        // The last release with the old key is 0.6.2. Once a newer one is public, only SUITE.
+        signed: Signed::MinisignEither("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyRjg1NDZEQzQ5OTVCMkQKUldRdFc1bkViVlQ0MG9XWlJGclp4Q2I2Y3NzdVc1a2tDVGNONzBRR2tVUWRTTVIrcEluVVZ4dEwK", SUITE),
         ..BASE
     },
     App {
         id: "shorui", kanji: "書類", name: "Shorui", english: "PDF Reader & Editor",
         about: "Opens a PDF in an instant. Search it, highlight it, draw on it and rearrange its pages.",
         repo: Some("invictus-1/Shorui"), asset: "Shorui-Setup-", exe: "shorui.exe", key: "Shorui", dirs: &[r"Programs\Shorui"], update: &["--silent"],
-        settings_since: Some("0.6.0"), least: "0.6.0", signed: Signed::Minisign(SUITE),
+        settings_since: Some("0.6.0"), least: "0.6.2", signed: Signed::Minisign(SUITE),
         ..BASE
     },
     App {
         id: "shoko", kanji: "書庫", name: "Shoko", english: "File Archiver",
         about: "Opens and makes zip, 7z and more, using every core your PC has.",
         repo: Some("invictus-1/Shoko"), asset: "Shoko-Setup", exe: "Shoko.exe", key: "Shoko", dirs: &[r"Programs\Shoko"], update: &["--quiet"],
-        settings_since: Some("0.6.0"), least: "0.6.0", signed: Signed::Minisign(SUITE),
+        settings_since: Some("0.6.0"), least: "0.6.2", signed: Signed::Minisign(SUITE),
         ..BASE
     },
     App {
@@ -128,7 +131,7 @@ pub const APPS: &[App] = &[
         id: "saihai", kanji: "采配", name: "Saihai", english: "Task Manager",
         about: "See what is slowing your PC down, and end it. It can take Windows Task Manager's place.",
         repo: Some("invictus-1/Saihai"), asset: "Saihai-Setup", exe: "saihai.exe", key: "Saihai", dirs: &["Saihai"], update: &["--quiet"],
-        closes_itself: true, admin: true, settings_since: Some("1.1.0"), least: "1.1.0",
+        closes_itself: true, admin: true, settings_since: Some("1.1.0"), least: "1.1.1", signed: Signed::Minisign(SUITE),
         note: "Windows will ask for an administrator. It is new and unsigned, so an antivirus may object.",
         ..BASE
     },
@@ -145,7 +148,7 @@ pub const APPS: &[App] = &[
         id: "kura", kanji: "蔵", name: "Kura", english: "Game Shelf",
         about: "A beautiful shelf for your games from outside Steam. It finds the covers, starts them and helps you pick one.",
         repo: Some("invictus-1/Kura"), asset: "Kura-Setup-", exe: "kura.exe", key: "Kura", dirs: &[r"Programs\Kura"], update: &["--silent"],
-        settings_since: Some("0.2.0"), least: "0.3.0", signed: Signed::Minisign(SUITE),
+        settings_since: Some("0.2.0"), least: "0.3.1", signed: Signed::Minisign(SUITE),
         ..BASE
     },
     App {
@@ -161,7 +164,7 @@ pub const APPS: &[App] = &[
 pub const HUB: App = App {
     id: "seikatsu", kanji: "生活", name: "Seikatsu", english: "App Suite", repo: Some("invictus-1/Seikatsu"), asset: "Seikatsu-Setup-",
     exe: "Seikatsu.exe", key: "Seikatsu", dirs: &[r"Programs\Seikatsu"], update: &["--update"], closes_itself: true,
-    signed: Signed::Minisign(SUITE),
+    least: "0.4.2", signed: Signed::Minisign(SUITE),
     ..BASE
 };
 

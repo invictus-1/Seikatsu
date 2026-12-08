@@ -112,6 +112,10 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
         return Ok("cancelled");
     }
     if let Some(b) = &before {
+        // GitHub may offer something else by now than it did when the page was drawn.
+        if b.version.as_deref().is_some_and(|v| releases::newer(v, &r.release.version)) {
+            return Err("GitHub offers an older version than the one you have, so nothing was run.".into());
+        }
         if !r.app.closes_itself && !installed::running(&b.exe).is_empty() {
             return Ok("open");
         }
