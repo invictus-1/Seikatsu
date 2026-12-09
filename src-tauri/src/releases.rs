@@ -188,18 +188,13 @@ pub fn verify(app: &App, r: &Release, data: &[u8], sig: Option<&[u8]>) -> Result
     let bad = || "The signature check failed, so nothing was run.".to_string();
     match app.signed {
         Signed::No => Ok(()),
-        Signed::Minisign(_) | Signed::MinisignEither(..) => {
-            let (key, next) = match app.signed {
-                Signed::MinisignEither(a, b) => (a, Some(b)),
-                Signed::Minisign(a) => (a, None),
-                _ => return Err(bad()),
-            };
+        Signed::Minisign(key) => {
             let text = |b64: &[u8]| String::from_utf8(base64::engine::general_purpose::STANDARD.decode(b64.trim_ascii()).ok()?).ok();
             let sig = sig.and_then(text).and_then(|s| minisign_verify::Signature::decode(&s).ok()).ok_or_else(bad)?;
             let made_with = |key: &str| {
                 text(key.as_bytes()).and_then(|k| minisign_verify::PublicKey::decode(&k).ok()).is_some_and(|k| k.verify(data, &sig, false).is_ok())
             };
-            if !made_with(key) && !next.is_some_and(made_with) {
+            if !made_with(key) {
                 return Err(bad());
             }
             // The signature names the file it was made for, so an old setup can't pose as a new one.

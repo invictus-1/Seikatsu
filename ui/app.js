@@ -21,7 +21,8 @@ const gold = dust($('dust'));
 
 const WORKING = ['queued', 'downloading', 'checking', 'ready', 'installing'];
 const working = (id) => WORKING.includes(jobs.get(id)?.phase);
-const updates = () => view.apps.filter((a) => a.update);
+const yours = () => view.apps.filter((a) => jobs.get(a.id)?.phase === 'yours'); // setups the person starts
+const updates = () => view.apps.filter((a) => a.update && jobs.get(a.id)?.phase !== 'yours');
 const mb = (n) => (n ? `${Math.max(1, Math.round(n / 1048576))} MB` : '');
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -43,6 +44,7 @@ function state(a) {
     case 'ready': return 'Next';
     case 'installing': return a.here ? 'Updating' : 'Installing';
     case 'open': return 'Close it first';
+    case 'yours': return 'Your click';
     case 'failed': return 'Failed';
   }
   if (a.update) return 'Update';
@@ -129,12 +131,18 @@ function paintSuite() {
   } else if (picked.size) {
     const size = view.apps.filter((a) => picked.has(a.id)).reduce((n, a) => n + a.size, 0);
     head = `${plural(picked.size, 'app')} selected`;
-    sub = `${mb(size)} to download. Their setups open one by one.`;
+    const hand = view.apps.filter((a) => a.hand && picked.has(a.id)).map((a) => a.name);
+    sub = `${mb(size)} to download. ` + (hand.length < picked.size ? 'Their setups open one by one.' : '') + (hand.length ? ` You start ${hand.join(', ').replace(/, ([^,]*)$/, ' and $1')} yourself.` : '');
     act.textContent = `Install ${plural(picked.size, 'app')}`;
   } else if (up.length) {
     head = `${plural(up.length, 'update')} ready`;
     sub = up.map((a) => a.name).join(', ');
     act.textContent = up.length === 1 ? `Update ${up[0].name}` : 'Update all';
+  } else if (yours().length) {
+    const list = yours();
+    head = `${plural(list.length, 'setup')} for you`;
+    sub = `Double-click ${list.length === 1 ? 'it' : 'them one by one'} in the folder: ${list.map((a) => a.name).join(', ')}.`;
+    act.textContent = 'Show the folder';
   } else if (have === view.apps.length) {
     head = 'The set is complete';
     sub = `All ${have} apps are here and up to date.`;
@@ -172,6 +180,7 @@ function paintDetail() {
   const row = make('div', 'row'), links = make('div', 'links');
   if (working(a.id)) row.append(...(j.phase === 'installing' ? [] : [btn('quiet', 'Cancel', 'cancel')]));
   else if (j?.phase === 'open') row.append(btn('gold', `Close ${a.name} and update`, 'close'));
+  else if (j?.phase === 'yours') row.append(btn('gold', 'Show the setup', 'yours'));
   else if (a.update) row.append(btn('gold', `Update to ${a.latest}`, 'get'));
   else if (!a.here) row.append(btn('gold', 'Install', 'get'));
   if (a.here) row.append(btn(a.update || j?.phase === 'open' ? 'quiet' : 'gold', 'Open', 'open'), btn('quiet', 'Settings', 'settings'));
@@ -180,6 +189,7 @@ function paintDetail() {
   box.replaceChildren(btn('back', '← All apps', 'back'), big, title, make('p', 'about', a.about));
   if (j?.phase === 'failed') box.append(make('p', 'warn', j.error));
   else if (j?.phase === 'open') box.append(make('p', 'warn', `${a.name} is open, so it wasn't updated. Anything unsaved will still be asked about.`));
+  else if (j?.phase === 'yours') box.append(make('p', 'warn', `The setup is checked and ready. Double-click it in the folder. Antivirus programs are touchy about ${a.name}, so Seikatsu doesn't start it for you.`));
   else if (!a.here && a.note) box.append(make('p', 'warn', a.note));
   box.append(row);
   const facts = [a.here && a.installed && `Version ${a.installed}`, !a.here && a.latest && `Version ${a.latest}`, !a.here && mb(a.size), working(a.id) && state(a)].filter(Boolean);
@@ -250,6 +260,7 @@ function paint() {
 async function refresh() {
   view = await call('view');
   for (const id of picked) if (view.apps.find((a) => a.id === id)?.here) picked.delete(id);
+  for (const a of view.apps) if (a.here && !a.update && jobs.get(a.id)?.phase === 'yours') jobs.delete(a.id);
   paint();
 }
 
@@ -353,6 +364,7 @@ $('detail').addEventListener('click', async (e) => {
   if (act === 'back') show(null);
   if (act === 'get') get([id]);
   if (act === 'cancel') attempt(call('cancel', { id }));
+  if (act === 'yours') attempt(call('show_setups'));
   if (act === 'page') attempt(call('page', { id }));
   if (act === 'open') attempt(call('open', { id, settings: false }));
   if (act === 'settings') {
@@ -371,6 +383,7 @@ $('detail').addEventListener('click', async (e) => {
 $('main-act').addEventListener('click', () => {
   if (picked.size) return get([...picked]);
   if (updates().length) return get(updates().map((a) => a.id));
+  if (yours().length) return attempt(call('show_setups'));
   for (const a of view.apps) if (!a.here) picked.add(a.id);
   paint();
 });

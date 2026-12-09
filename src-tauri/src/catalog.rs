@@ -10,8 +10,6 @@ pub enum Signed {
     No,
     /// `tauri signer sign`: a minisign signature, base64.
     Minisign(&'static str),
-    /// The same, from a key or the one that replaces it.
-    MinisignEither(&'static str, &'static str),
     /// Dōga's and Zakki's: ECDSA P-256 over SHA-256, in Windows CNG's layout.
     Ecdsa(&'static [u8]),
 }
@@ -39,6 +37,9 @@ pub struct App {
     /// Its setup closes the app by itself.
     pub closes_itself: bool,
     pub admin: bool,
+    /// The person starts its setup. These apps start with Windows, count keys or need an administrator, and an antivirus
+    /// that objects to one setup removes everything else that the same program has started.
+    pub by_hand: bool,
     /// The first version that understands `--settings`.
     pub settings_since: Option<&'static str>,
     /// Shown before installing.
@@ -50,7 +51,7 @@ pub struct App {
 
 const BASE: App = App {
     id: "", kanji: "", name: "", english: "", about: "", repo: None, asset: "", exe: "", key: "", dirs: &[], update: &[],
-    quit: None, closes_itself: false, admin: false, settings_since: None, note: "", signed: Signed::No, least: "0.0.0",
+    quit: None, closes_itself: false, admin: false, by_hand: false, settings_since: None, note: "", signed: Signed::No, least: "0.0.0",
 };
 
 /// The suite's own signing key, for Seikatsu and the apps without one of their own.
@@ -100,9 +101,7 @@ pub const APPS: &[App] = &[
         id: "gazou", kanji: "画像", name: "Gazou", english: "Image Viewer",
         about: "Double-click a photo and it is there. Crop, rotate, mark up and sort through a shoot.",
         repo: Some("invictus-1/gazou"), asset: "Gazou-Setup-", exe: "Gazou.exe", key: "Gazou", dirs: &[r"Programs\Gazou"], update: &["--silent"],
-        settings_since: Some("0.6.0"), least: "0.6.2",
-        // The last release with the old key is 0.6.2. Once a newer one is public, only SUITE.
-        signed: Signed::MinisignEither("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyRjg1NDZEQzQ5OTVCMkQKUldRdFc1bkViVlQ0MG9XWlJGclp4Q2I2Y3NzdVc1a2tDVGNONzBRR2tVUWRTTVIrcEluVVZ4dEwK", SUITE),
+        settings_since: Some("0.6.0"), least: "0.6.3", signed: Signed::Minisign(SUITE),
         ..BASE
     },
     App {
@@ -123,7 +122,7 @@ pub const APPS: &[App] = &[
         id: "katsudo", kanji: "活動", name: "Katsudō", english: "Activity Tracker",
         about: "See where your days go: apps, keys, clicks and games, in retro eras. Nothing leaves your PC.",
         repo: Some("invictus-1/Katsudo"), asset: "Katsudo-Setup-", exe: "katsudo.exe", key: "Katsudo", dirs: &["Katsudo", r"Programs\Katsudo"], update: &["--update"],
-        quit: Some("--quit"), closes_itself: true, settings_since: Some("1.6.0"), least: "1.7.1",
+        quit: Some("--quit"), closes_itself: true, by_hand: true, settings_since: Some("1.6.0"), least: "1.7.1",
         signed: Signed::Minisign("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVFNzRGOUYyQjAzOTgwMjAKUldRZ2dEbXc4dmwwWHV2cjJRNEp2SVVCcy9ML1plMW1HWjR4My90RG1zSm5xQ3hWRjJRWDUxY04K"),
         ..BASE
     },
@@ -131,7 +130,7 @@ pub const APPS: &[App] = &[
         id: "saihai", kanji: "采配", name: "Saihai", english: "Task Manager",
         about: "See what is slowing your PC down, and end it. It can take Windows Task Manager's place.",
         repo: Some("invictus-1/Saihai"), asset: "Saihai-Setup", exe: "saihai.exe", key: "Saihai", dirs: &["Saihai"], update: &["--quiet"],
-        closes_itself: true, admin: true, settings_since: Some("1.1.0"), least: "1.1.1", signed: Signed::Minisign(SUITE),
+        closes_itself: true, admin: true, by_hand: true, settings_since: Some("1.1.0"), least: "1.1.1", signed: Signed::Minisign(SUITE),
         note: "Windows will ask for an administrator. It is new and unsigned, so an antivirus may object.",
         ..BASE
     },
@@ -139,7 +138,7 @@ pub const APPS: &[App] = &[
         id: "zakki", kanji: "雑記", name: "Zakki", english: "Notes & Text Editor",
         about: "Notes that save themselves and code in colour, in one light editor.",
         repo: Some("invictus-1/Zakki"), asset: "Zakki-Setup", exe: "zakki.exe", key: "Zakki", dirs: &[r"Programs\Zakki"], update: &["--update", "--silent"],
-        closes_itself: true, settings_since: Some("1.0.0"), least: "1.10.1",
+        closes_itself: true, by_hand: true, settings_since: Some("1.0.0"), least: "1.10.1",
         note: "It is new and unsigned, so an antivirus may object.",
         signed: Signed::Ecdsa(include_bytes!("../zakki.pub")),
         ..BASE

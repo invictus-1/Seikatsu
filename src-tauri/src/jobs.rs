@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager};
 #[derive(Serialize, Clone)]
 pub struct Job {
     pub id: &'static str,
-    /// queued, downloading, checking, ready, installing, done, skipped, open, failed, cancelled
+    /// queued, downloading, checking, ready, installing, done, skipped, open, yours, failed, cancelled
     pub phase: &'static str,
     pub pct: f64,
     pub error: Option<String>,
@@ -30,9 +30,14 @@ pub struct Queue {
     busy: Mutex<Vec<(&'static str, Arc<AtomicBool>)>>,
     /// Held while a setup runs, so two batches never run setups together.
     setup: Mutex<()>,
+    /// The folder with setups that are the person's to start.
+    yours: Mutex<Option<PathBuf>>,
 }
 
 impl Queue {
+    pub fn handed(&self) -> Option<PathBuf> {
+        self.yours.lock().unwrap().clone()
+    }
     pub fn is_busy(&self) -> bool {
         !self.busy.lock().unwrap().is_empty()
     }
@@ -104,6 +109,44 @@ fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Read
     }
 }
 
+/// Holds the file so nothing can swap it, and checks what is really on disk.
+fn hold(r: &Ready) -> Result<std::fs::File, String> {
+    const FILE_SHARE_READ: u32 = 1;
+    let mut held = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(&r.file).map_err(|e| format!("Couldn't open the download. {e}"))?;
+    let mut data = Vec::with_capacity(r.release.size as usize);
+    held.read_to_end(&mut data).map_err(|e| format!("Couldn't read the download. {e}"))?;
+    releases::verify(r.app, &r.release, &data, r.sig.as_deref())?;
+    releases::right_version(r.app, &r.release, &r.file)?;
+    Ok(held)
+}
+
+/// GitHub may offer something else by now than it did when the page was drawn.
+fn not_older(r: &Ready, before: Option<&installed::Found>) -> Result<(), String> {
+    match before.and_then(|b| b.version.as_deref()) {
+        Some(v) if releases::newer(v, &r.release.version) => Err("GitHub offers an older version than the one you have, so nothing was run.".into()),
+        _ => Ok(()),
+    }
+}
+
+/// Checks a setup and puts it in the folder for the person, who starts it.
+fn hand_over(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
+    if r.stop.load(Ordering::Relaxed) {
+        return Ok("cancelled");
+    }
+    let hub = h.state::<Hub>();
+    not_older(r, hub.find(r.app).as_ref())?;
+    drop(hold(r)?);
+    let mut yours = hub.queue.yours.lock().unwrap();
+    let dir = match yours.take().filter(|d| d.is_dir()) {
+        Some(d) => d,
+        None => folder("yours")?,
+    };
+    let to = dir.join(&r.release.file);
+    *yours = Some(dir);
+    std::fs::rename(&r.file, to).map_err(|e| format!("Couldn't put the setup in its folder. Is it still running? {e}"))?;
+    Ok("yours")
+}
+
 /// Runs one setup and waits for it. Returns the phase it ended in.
 fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
     let hub = h.state::<Hub>();
@@ -111,23 +154,11 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
     if r.stop.load(Ordering::Relaxed) {
         return Ok("cancelled");
     }
-    if let Some(b) = &before {
-        // GitHub may offer something else by now than it did when the page was drawn.
-        if b.version.as_deref().is_some_and(|v| releases::newer(v, &r.release.version)) {
-            return Err("GitHub offers an older version than the one you have, so nothing was run.".into());
-        }
-        if !r.app.closes_itself && !installed::running(&b.exe).is_empty() {
-            return Ok("open");
-        }
+    not_older(r, before.as_ref())?;
+    if before.as_ref().is_some_and(|b| !r.app.closes_itself && !installed::running(&b.exe).is_empty()) {
+        return Ok("open");
     }
-    // Hold the file so nothing can swap it, then check what is really on disk before it runs.
-    const FILE_SHARE_READ: u32 = 1;
-    let mut held = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(&r.file).map_err(|e| format!("Couldn't open the download. {e}"))?;
-    let mut data = Vec::with_capacity(r.release.size as usize);
-    held.read_to_end(&mut data).map_err(|e| format!("Couldn't read the download. {e}"))?;
-    releases::verify(r.app, &r.release, &data, r.sig.as_deref())?;
-    drop(data);
-    releases::right_version(r.app, &r.release, &r.file)?;
+    let _held = hold(r)?;
     tell(h, r.app.id, "installing", 1.0, None);
     let mut setup = Command::new(&r.file);
     if before.is_some() {
@@ -196,8 +227,12 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
     drop(send);
     std::thread::spawn(move || {
         // An update that opens a window waits for a click, so those go last and hold up nobody.
-        let mut clicks = Vec::new();
+        let (mut clicks, mut yours) = (Vec::new(), Vec::new());
         let quiet = ready.into_iter().filter_map(|r| {
+            if r.app.by_hand {
+                yours.push(r);
+                return None;
+            }
             let asks = r.app.update.is_empty() && h.state::<Hub>().find(r.app).is_some();
             if asks {
                 clicks.push(r);
@@ -220,5 +255,19 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
         };
         quiet.for_each(one);
         clicks.into_iter().for_each(one);
+        // Last, so nobody starts one of these while another setup runs.
+        let mut any = false;
+        for r in yours {
+            let result = hand_over(&h, &r);
+            clean(&r.file);
+            any |= result == Ok("yours");
+            match result {
+                Ok(phase) => end(&h, r.app.id, phase, None),
+                Err(e) => end(&h, r.app.id, "failed", Some(e)),
+            }
+        }
+        if let Some(dir) = h.state::<Hub>().queue.handed().filter(|_| any) {
+            crate::shell_open(dir.as_ref());
+        }
     });
 }

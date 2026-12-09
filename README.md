@@ -14,7 +14,7 @@ Free · No account · No administrator needed
 
 ## One window for everything
 
-- 🔴 **See every update at once.** A pink scroll means an update is ready. **Update all** takes care of the lot, so you don't have to open each app.
+- 🔴 **See every update at once.** A pink scroll means an update is ready. **Update all** takes care of nearly all of them. For Katsudō, Saihai and Zakki you double-click the checked setup yourself, because antivirus programs are touchy about those three.
 - 🏮 **Choose what you want.** Take one app or the whole set. They download together and install one by one.
 - 🌸 **Watch the crest fill.** Every app is a petal, and it lights up once the app is yours.
 - 🗝️ **Open, read, remove.** Select an app to open it or its settings, see what's new or uninstall it.

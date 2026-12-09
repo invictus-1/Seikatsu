@@ -115,6 +115,8 @@ struct Card {
     english: &'static str,
     about: &'static str,
     note: &'static str,
+    /// The person starts its setup.
+    hand: bool,
     repo: Option<&'static str>,
     installed: Option<String>,
     here: bool,
@@ -144,6 +146,7 @@ fn card(hub: &Hub, app: &'static App) -> Card {
         english: app.english,
         about: app.about,
         note: app.note,
+        hand: app.by_hand,
         repo: app.repo,
         here: found.is_some(),
         removable: found.as_ref().is_some_and(|f| f.uninstall.is_some()),
@@ -282,15 +285,29 @@ fn remove(hub: State<Hub>, id: String) -> Result<(), String> {
     Command::new(exe).raw_arg(args).status().map(|_| ()).map_err(|e| format!("Couldn't open {}'s uninstaller. {e}", app.name))
 }
 
+/// Opens a page or a folder the way a double-click does.
+fn shell_open(what: &std::ffi::OsStr) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (verb, what) = (wide("open".as_ref()), wide(what));
+    unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), what.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
+}
+
 /// Opens an app's GitHub page. Only pages from the catalog, never a link from the window.
 #[tauri::command]
 fn page(id: String) {
-    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
     if let Some(repo) = catalog::find(&id).and_then(|a| a.repo) {
-        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-        let (verb, url) = (wide("open"), wide(&format!("https://github.com/{repo}")));
-        unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), url.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
+        shell_open(format!("https://github.com/{repo}").as_ref());
     }
+}
+
+/// Shows the folder with the setups that are the person's to start.
+#[tauri::command(async)]
+fn show_setups(hub: State<Hub>) -> Result<(), String> {
+    let dir = hub.queue.handed().filter(|d| d.is_dir()).ok_or("The setup is gone. Update it again.")?;
+    shell_open(dir.as_ref());
+    Ok(())
 }
 
 #[tauri::command]
@@ -389,7 +406,7 @@ fn main() {
     builder
         .manage(Hub { prefs: Mutex::new(prefs), known: Mutex::new(load("releases.json")), queue: Default::default() })
         .manage(mode)
-        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, set_prefs, setup_info, setup_run, setup_launch])
+        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, show_setups, set_prefs, setup_info, setup_run, setup_launch])
         .setup(move |app| {
             let (url, title, w, h) = match mode {
                 setup::Mode::Hub => ("index.html", "Seikatsu", 1200.0, 780.0),

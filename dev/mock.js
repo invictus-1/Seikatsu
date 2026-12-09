@@ -3,7 +3,7 @@
 const q = new URLSearchParams(location.search);
 const rust = await (await fetch('/src-tauri/src/catalog.rs')).text();
 const apps = [...rust.split('pub const APPS')[1].split('pub const HUB')[0].matchAll(/App \{\s+id: "(\w+)", kanji: "([^"]+)", name: "([^"]+)", english: "([^"]+)",\s+about: "([^"]+)",([\s\S]*?)\.\.BASE/g)].map(([, id, kanji, name, english, about, rest]) => ({
-  id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '',
+  id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '', hand: /by_hand: true/.test(rest),
 }));
 const here = q.has('fresh') ? [] : q.has('all') ? apps.map((a) => a.id) : ['hizou', 'doga', 'ongaku', 'gazou', 'shorui', 'katsudo', 'tasogare', 'zakki'];
 const old = q.has('fresh') || q.has('all') ? [] : ['ongaku', 'katsudo'];
@@ -19,6 +19,7 @@ async function job(id) {
   running++;
   for (let p = 0; p < 1; p += .02 + Math.random() * .03) { tell('downloading', p); await wait(70); }
   tell('checking'); await wait(200); tell('ready');
+  if (a.hand) { await wait(2500); running--; return tell('yours'); }
   await (turn = turn.then(async () => { tell('installing'); await wait(1400); }));
   running--;
   if (q.get('fail') === id) return tell('failed', 1, "The download doesn't match GitHub's checksum, so nothing was run.");
