@@ -7,7 +7,6 @@
 use crate::installed;
 use mslnk::ShellLink;
 use serde::Serialize;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -15,7 +14,6 @@ use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 
 const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Seikatsu";
 const EXE: &str = "Seikatsu.exe";
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Debug)]
 #[serde(rename_all = "lowercase")]
@@ -124,6 +122,13 @@ fn register(dir: &Path, exe: &Path) -> std::io::Result<()> {
     k.set_value("NoRepair", &1u32)
 }
 
+/// What an uninstaller of the suite leaves among the temporary files: "shoko-uninstalled-1234.tmp".
+pub fn left_over(name: &str) -> bool {
+    let Some((app, id)) = name.strip_suffix(".tmp").and_then(|n| n.split_once("-uninstalled-")) else { return false };
+    let ours = app == "seikatsu" || crate::catalog::APPS.iter().any(|a| a.id == app);
+    ours && !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())
+}
+
 /// Removes Seikatsu and nothing else: the apps it installed stay. Its exe goes once it has closed.
 pub fn uninstall() {
     // This uninstaller may be the installed exe too, so it leaves itself out.
@@ -155,14 +160,13 @@ pub fn uninstall() {
     if test_dir().is_none() {
         let _ = RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(KEY);
     }
-    // The path goes in through an environment variable, so nothing in it is read as a command.
-    let script = format!("/d /c for /l %i in (1,1,60) do @(ping -n 2 127.0.0.1 >nul & del /f /q \"%SEIKATSU_DIR%\\{EXE}\" 2>nul & if not exist \"%SEIKATSU_DIR%\\{EXE}\" (rmdir \"%SEIKATSU_DIR%\" 2>nul & exit))");
-    let _ = Command::new(env("SystemRoot").join(r"System32\cmd.exe"))
-        .env("SEIKATSU_DIR", dir())
-        .raw_arg(script)
-        .current_dir(env("SystemRoot").join("System32"))
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn();
+    // A running exe can't be deleted, but it can be moved: into Windows' folder for temporary files,
+    // where Seikatsu or Windows' own cleaning takes it.
+    let exe = dir().join(EXE);
+    if std::fs::remove_file(&exe).is_err() {
+        let _ = std::fs::rename(&exe, std::env::temp_dir().join(format!("seikatsu-uninstalled-{}.tmp", std::process::id())));
+    }
+    let _ = std::fs::remove_dir(dir());
 }
 
 pub fn launch() -> Result<(), String> {
@@ -172,6 +176,14 @@ pub fn launch() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn left_overs() {
+        assert!(left_over("shoko-uninstalled-1234.tmp") && left_over("seikatsu-uninstalled-1.tmp"));
+        for other in ["shoko-uninstalled-.tmp", "word-uninstalled-1.tmp", "shoko-uninstalled-1.exe", "shoko-uninstalled-1a.tmp", "x"] {
+            assert!(!left_over(other), "{other}");
+        }
+    }
 
     #[test]
     fn modes() {

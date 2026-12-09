@@ -16,6 +16,16 @@ export function wear(id, air) {
   air.change(t.air);
 }
 
+/** Opens the lid with `seal` on it. It only goes once its movement is over, however slow the first picture is. */
+export function open(seal, delay) {
+  const lid = document.getElementById('lid'), done = () => root.classList.remove('opening');
+  document.getElementById('lid-crest').innerHTML = seal;
+  root.style.setProperty('--wait', delay);
+  root.classList.add('opening');
+  Promise.all(lid.getAnimations({ subtree: true }).map((a) => a.finished)).then(done, done);
+  return done;
+}
+
 let made = 0;
 /** A name upright on its petal. */
 const label = (kanji, deg, i) => `<text style="--k:${i}" class="name${kanji.length < 2 ? ' one' : ''}" x="${(71 * Math.sin(deg * Math.PI / 180)).toFixed(1)}" y="${(-71 * Math.cos(deg * Math.PI / 180) + 4.8).toFixed(1)}">${kanji}</text>`;

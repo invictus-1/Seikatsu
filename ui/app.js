@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
-import { crest, dust, now, still, wear } from './lacquer.js';
+import { crest, dust, now, open, still, wear } from './lacquer.js';
 import { MEANS, THEMES } from './themes.js';
 
 // In a plain browser (npm-free design work and the README's pictures) dev/mock.js stands in for Rust.
@@ -474,18 +474,15 @@ view = await call('view');
 wear(view.prefs.theme, gold);
 applyPrefs();
 if (view.prefs.opening && view.prefs.motion && !still()) {
-  $('lid-crest').innerHTML = crest(view.apps.map(() => 'have'), now(), view.apps.map((a) => a.kanji));
-  document.documentElement.style.setProperty('--wait', '420ms');
-  document.documentElement.classList.add('opening');
-  const done = () => document.documentElement.classList.remove('opening');
+  const done = open(crest(view.apps.map(() => 'have'), now(), view.apps.map((a) => a.kanji)), '420ms');
   setTimeout(() => document.documentElement.style.removeProperty('--wait'), 2500);
-  setTimeout(done, 950);
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, done, { once: true });
 }
 document.documentElement.classList.add('first');
 setTimeout(() => document.documentElement.classList.remove('first'), 5000);
 paint();
 whisper();
+document.documentElement.classList.add('ready');
 await document.fonts.ready;
 await win.show();
 win.setFocus?.();

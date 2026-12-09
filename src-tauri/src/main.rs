@@ -364,9 +364,16 @@ fn main() {
             for d in old.filter(|d| d.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() > 86_400))) {
                 let _ = std::fs::remove_dir_all(d.path());
             }
+            // Uninstallers that stepped aside, because a running exe can't be deleted.
+            for f in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+                if f.file_type().is_ok_and(|t| t.is_file()) && setup::left_over(&f.file_name().to_string_lossy()) {
+                    let _ = std::fs::remove_file(f.path());
+                }
+            }
         });
     }
     let prefs = load::<Prefs>("settings.json").moved();
+    let theme = prefs.theme.clone();
     // The window's own colour, seen for a moment while it grows: --black in ui/themes.css.
     let (r, g, b) = match prefs.theme.as_str() {
         "yozakura" => (13, 10, 28),
@@ -390,7 +397,7 @@ fn main() {
                 _ => ("setup.html", "Seikatsu Setup", 860.0, 540.0),
             };
             let data = if is_hub { data_dir().join("webview") } else { std::env::temp_dir().join("seikatsu-setup-webview") };
-            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(url.into()))
+            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("{url}?theme={theme}").into()))
                 .title(title)
                 .inner_size(w, h)
                 .resizable(is_hub)
@@ -408,7 +415,7 @@ fn main() {
             // The page shows the window once it has painted; this is the fallback.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(2000));
+                std::thread::sleep(Duration::from_millis(4000));
                 if let Some(w) = handle.get_webview_window("main") {
                     let _ = w.show();
                 }

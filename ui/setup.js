@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
-import { crest, dust, still, wear } from './lacquer.js';
+import { crest, dust, open, still, wear } from './lacquer.js';
 
 const T = window.__TAURI__ ?? (await import('../dev/mock.js')).default;
 const call = T.core.invoke;
@@ -17,7 +17,7 @@ wear(info.theme, gold);
 gold.set(move);
 document.documentElement.classList.toggle('still', !move);
 
-const PETALS = 12;
+const PETALS = 13;
 $('crest').innerHTML = crest(Array(PETALS).fill(removing ? 'have' : ''));
 const petals = [...document.querySelectorAll('#crest .petal')];
 /** Turns the petals gold, or dark again, one after another. */
@@ -71,12 +71,8 @@ $('no').addEventListener('click', () => win.close());
 $('win-close').addEventListener('click', () => { if (!busy) win.close(); });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
-if (move && info.mode !== 'update') {
-  $('lid-crest').innerHTML = crest(Array(PETALS).fill('have'));
-  document.documentElement.style.setProperty('--wait', '460ms');
-  document.documentElement.classList.add('opening');
-  setTimeout(() => document.documentElement.classList.remove('opening'), 950);
-}
+if (move && info.mode !== 'update') open(crest(Array(PETALS).fill('have')), '460ms');
+document.documentElement.classList.add('ready');
 await document.fonts.ready;
 await win.show();
 // Started by Seikatsu itself: update, then open the new version.
