@@ -34,7 +34,16 @@ const api = {
     .filter(([t, x]) => words.toLowerCase().split(' ').every((w) => (t + x).toLowerCase().includes(w))).map(([title, text, locked = false], i) => ({ title, text, path: `C:\\Notes\\${i}.md`, line: 1, locked })),
   set_prefs: (p) => void Object.assign(prefs, p),
   setup_info: () => ({ mode: q.get('mode') ?? 'install', version: '0.1.0', existing: q.has('existing'), desktop: true, theme: prefs.theme, dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Seikatsu' }),
-  setup_run: () => wait(500),
+  setup_run: async () => { await wait(500); return q.get('left') ?? ''; },
+  problem_log: () => log, clear_problems: () => { Object.assign(log, { list: [], report: '' }); return true; }, record_problems: ({ on }) => { Object.assign(log, { on, list: [], report: '' }); return true; },
+  ended_badly: () => q.has('crashed'), page_problem: () => {},
 };
+// ?problems: a list to look at
+const entry = (code, place, what, fix, detail = '', times = 1) => ({ when: '2026-12-13 08:15', version: '0.6.0', place, what, fix, code, detail, spot: 'jobs.rs 66', times });
+const log = { on: true, kept: !q.has('admin'), report: '', list: [] };
+if (q.has('problems')) {
+  log.list = [entry(21, 'Downloading', "A download couldn't be saved or read again.", "Check that the disk isn't full. An antivirus may also have taken the file away.", 'Windows error 112', 2), entry(10, 'Asking GitHub', "GitHub couldn't be reached.", 'Check the internet connection, then try again.')];
+  log.report = `Problem log of the Seikatsu Suite\nNo names of your files or folders, and nothing you typed.\n\n${log.list.map((p) => `${p.when} | Seikatsu 0.6.0 | ${p.place} | ${p.what} | code ${p.code} | ${p.detail || '-'} | ${p.spot} | ${p.times}x`).join('\n')}`;
+}
 const win = new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : async () => {}) });
 export default { core: { invoke: async (c, a) => api[c]?.(a) }, window: { getCurrentWindow: () => win }, event: { listen: async (_, f) => void (hear = f) } };

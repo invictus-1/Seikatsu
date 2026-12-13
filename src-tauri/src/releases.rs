@@ -4,6 +4,9 @@
 //! The newest release of each app, from GitHub, and downloads that are checked before they run.
 
 use crate::catalog::{App, Signed};
+use crate::problem_list::Problem;
+use crate::problems::Detail;
+use crate::trouble::{number, Fault};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -29,7 +32,7 @@ pub struct Release {
     pub sig: Option<String>,
 }
 
-fn agent() -> Result<&'static ureq::Agent, String> {
+fn agent() -> Result<&'static ureq::Agent, Fault> {
     static AGENT: OnceLock<Option<ureq::Agent>> = OnceLock::new();
     AGENT
         .get_or_init(|| {
@@ -45,7 +48,7 @@ fn agent() -> Result<&'static ureq::Agent, String> {
             )
         })
         .as_ref()
-        .ok_or_else(|| "Windows couldn't set up a secure connection.".into())
+        .ok_or_else(|| Fault::new(Problem::Secure, Detail::None, "Windows couldn't set up a secure connection."))
 }
 
 fn numbers(v: &str) -> Vec<u64> {
@@ -58,17 +61,25 @@ pub fn newer(a: &str, b: &str) -> bool {
     numbers(a) > numbers(b)
 }
 
-fn say(e: ureq::Error) -> String {
+fn say(e: ureq::Error) -> Fault {
     match e {
-        ureq::Error::Status(403 | 429, _) => "GitHub is limiting this PC for now. Try again in an hour.".into(),
-        ureq::Error::Status(404, _) => "There is no release yet.".into(),
-        ureq::Error::Status(code, _) => format!("GitHub answered with an error ({code})."),
-        ureq::Error::Transport(_) => "Couldn't reach GitHub. Check your internet connection.".into(),
+        ureq::Error::Status(code @ (403 | 429), _) => Fault::new(Problem::Limit, Detail::Http(code), "GitHub is limiting this PC for now. Try again in an hour."),
+        ureq::Error::Status(404, _) => Fault::new(Problem::Answer, Detail::Http(404), "There is no release yet."),
+        ureq::Error::Status(code, _) => Fault::new(Problem::Web, Detail::Http(code), format!("GitHub answered with an error ({code}).")),
+        ureq::Error::Transport(t) => Fault::new(Problem::Reach, number(&t), "Couldn't reach GitHub. Check your internet connection."),
     }
 }
 
+fn odd(text: impl Into<String>) -> Fault {
+    Fault::new(Problem::Answer, Detail::None, text)
+}
+
+fn refused(text: impl Into<String>) -> Fault {
+    Fault::new(Problem::Refused, Detail::None, text)
+}
+
 /// Asks GitHub for something, and once more if the connection drops or GitHub stumbles.
-fn ask(url: &str) -> Result<ureq::Response, String> {
+fn ask(url: &str) -> Result<ureq::Response, Fault> {
     let go = || agent().map(|a| a.get(url).set("Accept", "application/vnd.github+json, */*").call());
     match go()? {
         Err(ureq::Error::Transport(_) | ureq::Error::Status(500..=599, _)) => {
@@ -79,30 +90,30 @@ fn ask(url: &str) -> Result<ureq::Response, String> {
     }
 }
 
-pub fn latest(app: &App) -> Result<Release, String> {
+pub fn latest(app: &App) -> Result<Release, Fault> {
     let repo = app.repo.ok_or("This app has no public releases.")?;
-    let json: serde_json::Value = ask(&format!("https://api.github.com/repos/{repo}/releases/latest"))?.into_json().map_err(|_| "GitHub's answer couldn't be read.")?;
+    let json: serde_json::Value = ask(&format!("https://api.github.com/repos/{repo}/releases/latest"))?.into_json().map_err(|_| odd("GitHub's answer couldn't be read."))?;
     parse(app, repo, &json)
 }
 
-fn parse(app: &App, repo: &str, json: &serde_json::Value) -> Result<Release, String> {
+fn parse(app: &App, repo: &str, json: &serde_json::Value) -> Result<Release, Fault> {
     let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
     let version = text(&json["tag_name"]).trim_start_matches('v').to_string();
     if newer(app.least, &version) {
-        return Err(format!("GitHub offers {version}, which is too old to be safe."));
+        return Err(refused(format!("GitHub offers {version}, which is too old to be safe.")));
     }
-    let assets = json["assets"].as_array().ok_or("The release has no files.")?;
+    let assets = json["assets"].as_array().ok_or_else(|| odd("The release has no files."))?;
     let setup = assets
         .iter()
         .find(|a| {
             let n = text(&a["name"]);
             n.starts_with(app.asset) && n.ends_with(".exe") && !n.to_lowercase().contains("offline")
         })
-        .ok_or("The release has no setup file.")?;
+        .ok_or_else(|| odd("The release has no setup file."))?;
     let file = text(&setup["name"]);
     // The name becomes a file on this PC, and the link is fetched: accept only what GitHub makes.
     if !file.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
-        return Err("The setup file has an unexpected name.".into());
+        return Err(odd("The setup file has an unexpected name."));
     }
     let home = format!("https://github.com/{repo}/releases/download/").to_lowercase();
     let ours = |url: String| url.to_lowercase().starts_with(&home).then_some(url);
@@ -111,7 +122,7 @@ fn parse(app: &App, repo: &str, json: &serde_json::Value) -> Result<Release, Str
         version,
         notes: text(&json["body"]).chars().take(6000).collect(),
         date: text(&json["published_at"]),
-        url: ours(text(&setup["browser_download_url"])).ok_or("The setup file isn't on GitHub.")?,
+        url: ours(text(&setup["browser_download_url"])).ok_or_else(|| odd("The setup file isn't on GitHub."))?,
         size: setup["size"].as_u64().unwrap_or(0),
         sha256: setup["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or_default().to_lowercase(),
         sig,
@@ -120,44 +131,45 @@ fn parse(app: &App, repo: &str, json: &serde_json::Value) -> Result<Release, Str
 }
 
 /// Downloads a setup, trying again after a hiccup. `step` gets the share done and says whether to go on.
-pub fn download(r: &Release, to: &Path, mut step: impl FnMut(f64) -> bool) -> Result<(), String> {
+pub fn download(r: &Release, to: &Path, mut step: impl FnMut(f64) -> bool) -> Result<(), Fault> {
     for pause in [1, 3] {
         match fetch(r, to, &mut step) {
-            Err(e) if e != CANCELLED => std::thread::sleep(Duration::from_secs(pause)),
+            Err(e) if e.text() != CANCELLED => std::thread::sleep(Duration::from_secs(pause)),
             done => return done,
         }
     }
     fetch(r, to, &mut step)
 }
 
-fn fetch(r: &Release, to: &Path, step: &mut impl FnMut(f64) -> bool) -> Result<(), String> {
+fn fetch(r: &Release, to: &Path, step: &mut impl FnMut(f64) -> bool) -> Result<(), Fault> {
+    let unsaved = |e: std::io::Error| Fault::new(Problem::Disk, &e, format!("Couldn't save the download. {e}"));
     if r.size == 0 || r.size > LARGEST {
-        return Err("The setup file has an unexpected size.".into());
+        return Err(odd("The setup file has an unexpected size."));
     }
     let mut from = agent()?.get(&r.url).call().map_err(say)?.into_reader().take(r.size + 1);
-    let mut out = File::create(to).map_err(|e| format!("Couldn't save the download. {e}"))?;
+    let mut out = File::create(to).map_err(unsaved)?;
     let (mut buf, mut done) = (vec![0u8; 256 * 1024], 0u64);
     loop {
         if !step(done as f64 / r.size as f64) {
             return Err(CANCELLED.into());
         }
-        let n = from.read(&mut buf).map_err(|_| "The download was interrupted.")?;
+        let n = from.read(&mut buf).map_err(|e| Fault::new(Problem::Cut, number(&e), "The download was interrupted."))?;
         if n == 0 {
             break;
         }
-        out.write_all(&buf[..n]).map_err(|e| format!("Couldn't save the download. {e}"))?;
+        out.write_all(&buf[..n]).map_err(unsaved)?;
         done += n as u64;
     }
     if done != r.size {
-        return Err("The download was cut short.".into());
+        return Err(Fault::new(Problem::Cut, Detail::None, "The download was cut short."));
     }
-    out.sync_all().map_err(|e| format!("Couldn't save the download. {e}"))
+    out.sync_all().map_err(unsaved)
 }
 
-pub fn signature(r: &Release) -> Result<Vec<u8>, String> {
-    let url = r.sig.as_ref().ok_or("The release isn't signed, so nothing was run.")?;
+pub fn signature(r: &Release) -> Result<Vec<u8>, Fault> {
+    let url = r.sig.as_ref().ok_or_else(|| refused("The release isn't signed, so nothing was run."))?;
     let mut sig = Vec::new();
-    ask(url)?.into_reader().take(64 * 1024).read_to_end(&mut sig).map_err(|_| "The signature couldn't be read.")?;
+    ask(url)?.into_reader().take(64 * 1024).read_to_end(&mut sig).map_err(|e| Fault::new(Problem::Cut, number(&e), "The signature couldn't be read."))?;
     Ok(sig)
 }
 
@@ -179,13 +191,13 @@ fn by_windows(key: &[u8], hash: &[u8], sig: &[u8]) -> bool {
 }
 
 /// The file is exactly the one GitHub lists and, where the app has a signing key, made with it.
-pub fn verify(app: &App, r: &Release, data: &[u8], sig: Option<&[u8]>) -> Result<(), String> {
+pub fn verify(app: &App, r: &Release, data: &[u8], sig: Option<&[u8]>) -> Result<(), Fault> {
     let hash = Sha256::digest(data);
     let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
     if r.sha256.len() != 64 || hex != r.sha256 {
-        return Err("The download doesn't match GitHub's checksum, so nothing was run.".into());
+        return Err(refused("The download doesn't match GitHub's checksum, so nothing was run."));
     }
-    let bad = || "The signature check failed, so nothing was run.".to_string();
+    let bad = || refused("The signature check failed, so nothing was run.");
     match app.signed {
         Signed::No => Ok(()),
         Signed::Minisign(key) => {
@@ -215,11 +227,11 @@ pub fn verify(app: &App, r: &Release, data: &[u8], sig: Option<&[u8]>) -> Result
 
 /// Dōga's and Zakki's signatures name no file. The version inside the setup, which they do cover, has
 /// to be the one GitHub claims.
-pub fn right_version(app: &App, r: &Release, file: &Path) -> Result<(), String> {
+pub fn right_version(app: &App, r: &Release, file: &Path) -> Result<(), Fault> {
     if !matches!(app.signed, Signed::Ecdsa(_)) || crate::installed::file_version(file).is_some_and(|v| numbers(&v) == numbers(&r.version)) {
         Ok(())
     } else {
-        Err("The setup isn't the version GitHub says it is, so nothing was run.".into())
+        Err(refused("The setup isn't the version GitHub says it is, so nothing was run."))
     }
 }
 
@@ -250,7 +262,7 @@ mod tests {
         assert!(get(r"Kanade.Setup.\..\x.exe", there).is_err());
         let mut old = make("Kanade.Setup.0.2.1.exe", there);
         old["tag_name"] = "v0.2.1".into();
-        assert!(parse(app, "invictus-1/Kanade", &old).unwrap_err().contains("too old"));
+        assert!(parse(app, "invictus-1/Kanade", &old).unwrap_err().text().contains("too old"));
     }
 
     /// The setup tools/build.ps1 just made is one Seikatsu would accept. The build runs this.

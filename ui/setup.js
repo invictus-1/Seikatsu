@@ -51,11 +51,11 @@ async function go() {
   $('no').hidden = true;
   say(removing ? 'Removing Seikatsu' : 'Installing Seikatsu', removing ? 'One moment.' : 'This takes a second or two.');
   try {
-    await Promise.all([call('setup_run', { desktop: $('desktop').checked }), bloom(!removing)]);
+    const [left] = await Promise.all([call('setup_run', { desktop: $('desktop').checked }), bloom(!removing)]);
     step = 'done';
     document.body.classList.add('bloomed');
     if (!removing) gold.burst($('crest'));
-    if (removing) say('Seikatsu is gone', 'Your apps are still here.', 'Close');
+    if (removing) say(left ? 'Seikatsu is uninstalled' : 'Seikatsu is gone', left ? `Your apps are still here. ${left}` : 'Your apps are still here.', 'Close');
     else say('Seikatsu is ready', 'Open it and choose your apps.', 'Open Seikatsu');
   } catch (e) {
     step = 'start';

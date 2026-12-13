@@ -44,6 +44,10 @@
   <section id="grid" aria-label="Apps"></section>
 </main>
 
+<div id="crashed" role="alert" hidden>
+  <p><b>Seikatsu didn't close properly last time.</b> What it knows about that is in Preferences, under Problems.</p>
+  <div class="row"><button id="crashed-close" class="quiet">Dismiss</button><button id="crashed-show" class="gold">Show me</button></div>
+</div>
 <div id="toast" role="status"></div>
 
 <dialog id="prefs" aria-labelledby="prefs-title">
@@ -53,7 +57,24 @@
   <label class="switch"><input type="checkbox" id="p-opening"><span>Play the opening</span></label>
   <label class="switch"><input type="checkbox" id="p-motion"><span>Drifting dust, snow and other movement</span></label>
   <p id="about-hub" class="small"></p>
-  <div class="row"><button id="hub-page" class="quiet">GitHub page</button><button id="prefs-close" class="gold">Done</button></div>
+  <div class="row"><button id="hub-page" class="quiet">GitHub page</button><button id="problems-open" class="quiet" aria-haspopup="dialog">Problems</button><button id="prefs-close" class="gold">Done</button></div>
+</dialog>
+
+<dialog id="problems" aria-labelledby="problems-title">
+  <h2 id="problems-title" tabindex="-1">Problems</h2>
+  <div id="problems-scroll" tabindex="0" role="group" aria-labelledby="problems-title">
+    <p class="intro">When something goes wrong, Seikatsu writes down what, in which part of it, and when, so it's easier to fix. It never writes down which apps you have or install, names of files or folders, or anything you type. The list stays on this PC, and Seikatsu removes entries older than 30 days. The same problem is written down only once in a few days, even if it happens more often.</p>
+    <p id="problems-none"></p>
+    <ul id="problems-list"></ul>
+    <div id="problems-whole">
+      <b id="report-title">Report</b>
+      <p class="fix">This is all that gets copied. Seikatsu never sends it: paste it wherever you ask for help.</p>
+      <pre id="problems-report" tabindex="0" aria-labelledby="report-title"></pre>
+    </div>
+    <label class="switch" id="problems-keep"><input type="checkbox" id="problems-on"><span>Keep a list of problems. Turning it off also deletes the list.</span></label>
+    <p id="problems-stuck" role="alert" hidden>That didn't work, so nothing has changed. Another program may be using the file with the list. Wait a moment and try again.</p>
+  </div>
+  <div class="row"><span id="problems-said" role="status"></span><button id="problems-clear" class="quiet">Delete all</button><button id="problems-copy" class="quiet">Copy report</button><button id="problems-close" class="gold">Done</button></div>
 </dialog>
 
 <div id="lid" aria-hidden="true"><i></i><i></i><div id="lid-crest"></div></div>

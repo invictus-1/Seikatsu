@@ -92,6 +92,10 @@ main { position: relative; z-index: 1; display: grid; grid-template-columns: min
 
 #toast { position: fixed; z-index: 5; right: 26px; bottom: 26px; max-width: 440px; padding: 12px 18px; border: 1px solid var(--gold-lo); border-radius: 3px; background: var(--float); box-shadow: 0 12px 34px #0007; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .18s, transform .18s var(--ease); }
 #toast.on { opacity: 1; transform: none; }
+#crashed { position: fixed; z-index: 4; right: 26px; bottom: 26px; width: 440px; padding: 14px 18px; border: 1px solid var(--gold-lo); border-radius: 3px; background: var(--float); box-shadow: 0 12px 34px #0007; }
+#crashed .row { justify-content: flex-end; margin-top: 12px; }
+#crashed button { height: 36px; }
+#crashed:not([hidden]) ~ #toast { bottom: 170px; }
 
 dialog { width: 660px; padding: 24px 28px; color: var(--ink); background: var(--sheet); border: 1px solid var(--gold-lo); border-radius: max(4px, var(--radius)); box-shadow: 0 26px 80px #0009; }
 dialog[open] { animation: rise .2s var(--ease); }
@@ -112,6 +116,22 @@ dialog h2 { font-size: 24px; margin-bottom: 12px; }
 .swatch .name-ja { position: absolute; left: 7px; top: 7px; writing-mode: vertical-rl; font: 800 12px/1 Mincho, serif; color: var(--gold); }
 dialog .small { margin: 14px 0 18px; }
 dialog .row { justify-content: flex-end; }
+#problems[open] { display: flex; flex-direction: column; max-height: calc(100vh - 60px); }
+#problems-title:focus { outline: none; }
+#problems-scroll { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-lo) transparent; display: flex; flex-direction: column; gap: 14px; padding-right: 10px; user-select: text; }
+#problems-scroll > * { flex: none; }
+#problems p { margin: 0; }
+#problems .small { margin: 0; overflow-wrap: anywhere; }
+#problems .intro, #problems .fix { color: var(--soft); font-size: 14px; }
+#problems-none:empty { display: none; }
+#problems-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--edge); }
+#problems-list li { display: grid; gap: 3px; padding: 12px 0; border-bottom: 1px solid var(--edge); }
+.problem-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; }
+#problems-report { max-height: 220px; margin: 8px 0 0; padding: 12px; overflow: auto; border: 1px solid var(--edge); border-radius: 3px; font: 12.5px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#problems-stuck { color: var(--fail); }
+#problems .row { align-items: center; padding-top: 16px; }
+#problems-said { margin-right: auto; }
+#problems [hidden] { display: none; }
 
 @media (min-width: 1500px) { #grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile .kanji { font-size: clamp(38px, 9.1vh, 84px); } }
 @media (max-height: 700px) { dialog { padding: 18px 26px; } dialog .small { margin: 8px 0 12px; } #detail .big { font-size: 76px; } }

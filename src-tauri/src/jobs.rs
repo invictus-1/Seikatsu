@@ -4,6 +4,9 @@
 //! Installing and updating: downloads run side by side, setups run one at a time.
 
 use crate::catalog::{self, App, Signed};
+use crate::problem_list::Problem;
+use crate::problems::Detail;
+use crate::trouble::{quietly, Fault};
 use crate::{installed, releases, Hub};
 use serde::Serialize;
 use std::fs::OpenOptions;
@@ -65,11 +68,20 @@ fn end(h: &AppHandle, id: &'static str, phase: &'static str, error: Option<Strin
     tell(h, id, phase, 1.0, error);
 }
 
+/// Ends a job that went wrong. Everything comes through here, so that the log's place tells nothing about the app.
+fn failed(h: &AppHandle, id: &'static str, e: Fault) {
+    if e.text() == releases::CANCELLED {
+        end(h, id, "cancelled", None);
+    } else {
+        end(h, id, "failed", Some(e.told()));
+    }
+}
+
 /// A new folder each time, so nothing already on disk can be run by mistake.
-fn folder(id: &str) -> Result<PathBuf, String> {
+fn folder(id: &str) -> Result<PathBuf, Fault> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let dir = crate::data_dir().join("downloads").join(format!("{id}-{}-{stamp}", std::process::id()));
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't make a folder for the download. {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't make a folder for the download. {e}")))?;
     Ok(dir)
 }
 
@@ -79,7 +91,7 @@ fn clean(file: &Path) {
     }
 }
 
-fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Ready, String> {
+fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Ready, Fault> {
     tell(h, app.id, "downloading", 0.0, None);
     let release = releases::latest(app)?;
     h.state::<Hub>().remember(app.id, &release);
@@ -110,26 +122,28 @@ fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Read
 }
 
 /// Holds the file so nothing can swap it, and checks what is really on disk.
-fn hold(r: &Ready) -> Result<std::fs::File, String> {
+fn hold(r: &Ready) -> Result<std::fs::File, Fault> {
     const FILE_SHARE_READ: u32 = 1;
-    let mut held = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(&r.file).map_err(|e| format!("Couldn't open the download. {e}"))?;
+    let mut held = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(&r.file).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't open the download. {e}")))?;
     let mut data = Vec::with_capacity(r.release.size as usize);
-    held.read_to_end(&mut data).map_err(|e| format!("Couldn't read the download. {e}"))?;
+    held.read_to_end(&mut data).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't read the download. {e}")))?;
     releases::verify(r.app, &r.release, &data, r.sig.as_deref())?;
     releases::right_version(r.app, &r.release, &r.file)?;
     Ok(held)
 }
 
 /// GitHub may offer something else by now than it did when the page was drawn.
-fn not_older(r: &Ready, before: Option<&installed::Found>) -> Result<(), String> {
+fn not_older(r: &Ready, before: Option<&installed::Found>) -> Result<(), Fault> {
     match before.and_then(|b| b.version.as_deref()) {
-        Some(v) if releases::newer(v, &r.release.version) => Err("GitHub offers an older version than the one you have, so nothing was run.".into()),
+        Some(v) if releases::newer(v, &r.release.version) => {
+            Err(Fault::new(Problem::Refused, Detail::None, "GitHub offers an older version than the one you have, so nothing was run."))
+        }
         _ => Ok(()),
     }
 }
 
 /// Checks a setup and puts it in the folder for the person, who starts it.
-fn hand_over(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
+fn hand_over(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     if r.stop.load(Ordering::Relaxed) {
         return Ok("cancelled");
     }
@@ -143,12 +157,13 @@ fn hand_over(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
     };
     let to = dir.join(&r.release.file);
     *yours = Some(dir);
-    std::fs::rename(&r.file, to).map_err(|e| format!("Couldn't put the setup in its folder. Is it still running? {e}"))?;
+    // Noted like any other download that couldn't be saved: only a few apps' setups are handed over.
+    std::fs::rename(&r.file, to).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't put the setup in its folder. Is it still running? {e}")))?;
     Ok("yours")
 }
 
 /// Runs one setup and waits for it. Returns the phase it ended in.
-fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
+fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     let hub = h.state::<Hub>();
     let before = hub.find(r.app);
     if r.stop.load(Ordering::Relaxed) {
@@ -164,14 +179,15 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
     if before.is_some() {
         setup.args(r.app.update);
     }
+    let unstarted = |e: std::io::Error| Fault::new(Problem::SetupStart, &e, format!("Couldn't start the setup. {e}"));
     if r.app.id == catalog::HUB.id {
         // Our own setup waits for this copy to go, replaces it and opens the new one.
-        setup.spawn().map_err(|e| format!("Couldn't start the setup. {e}"))?;
+        quietly(|| setup.spawn()).map_err(unstarted)?;
         std::thread::sleep(Duration::from_millis(400));
         h.exit(0);
         return Ok("done");
     }
-    let code = setup.status().map_err(|e| format!("Couldn't start the setup. {e}"))?;
+    let code = quietly(|| setup.spawn()).and_then(|mut s| s.wait()).map_err(unstarted)?;
     // Some setups finish in a second process, so give the new version a moment to appear.
     for _ in 0..if code.success() { 32 } else { 4 } {
         match hub.find(r.app).map(|f| f.version) {
@@ -182,7 +198,7 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, String> {
     }
     // A window the person closed is not an error. A quiet setup that failed is.
     if before.is_some() && !r.app.update.is_empty() && !code.success() {
-        return Err("The setup couldn't finish. Try again, or get it from the app's GitHub page.".into());
+        return Err(Fault::new(Problem::SetupEnd, Detail::None, "The setup couldn't finish. Try again, or get it from the app's GitHub page."));
     }
     Ok("skipped")
 }
@@ -219,8 +235,7 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
                     tell(&h, app.id, "ready", 1.0, None);
                     let _ = send.send(r);
                 }
-                Err(e) if e == releases::CANCELLED => end(&h, app.id, "cancelled", None),
-                Err(e) => end(&h, app.id, "failed", Some(e)),
+                Err(e) => failed(&h, app.id, e),
             }
         });
     }
@@ -250,7 +265,7 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
             clean(&r.file);
             match result {
                 Ok(phase) => end(&h, r.app.id, phase, None),
-                Err(e) => end(&h, r.app.id, "failed", Some(e)),
+                Err(e) => failed(&h, r.app.id, e),
             }
         };
         quiet.for_each(one);
@@ -263,7 +278,7 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
             any |= result == Ok("yours");
             match result {
                 Ok(phase) => end(&h, r.app.id, phase, None),
-                Err(e) => end(&h, r.app.id, "failed", Some(e)),
+                Err(e) => failed(&h, r.app.id, e),
             }
         }
         if let Some(dir) = h.state::<Hub>().queue.handed().filter(|_| any) {

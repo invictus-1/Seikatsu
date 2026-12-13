@@ -4,21 +4,27 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! Seikatsu 生活: installs, updates and opens every app in the suite.
 
+#[path = "ask.rs"]
+mod notes;
 mod catalog;
 mod installed;
 mod jobs;
-mod notes;
+mod problem_list;
+mod problems;
 mod releases;
 mod setup;
+mod trouble;
 mod webview2;
 
 use catalog::{App, APPS, HUB};
+use problem_list::Problem;
 use releases::Release;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -74,20 +80,37 @@ pub struct Hub {
     queue: jobs::Queue,
 }
 
-/// SEIKATSU_DATA points Seikatsu at another folder, for tests.
+/// SEIKATSU_DATA points Seikatsu at another folder, for tests. A setup that keeps everything in one folder never
+/// touches the real one either.
 pub fn data_dir() -> PathBuf {
-    std::env::var_os("SEIKATSU_DATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Seikatsu"))
+    let test = std::env::var_os("SEIKATSU_DATA").map(PathBuf::from).or_else(|| Some(setup::test_dir()?.join("data")));
+    test.unwrap_or_else(|| PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Seikatsu"))
 }
 
+/// A file was there but couldn't be read. Noted once the problem log is open.
+static UNREAD: AtomicBool = AtomicBool::new(false);
+
 fn load<T: serde::de::DeserializeOwned + Default>(file: &str) -> T {
-    std::fs::read(data_dir().join(file)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    match std::fs::read(data_dir().join(file)) {
+        Ok(b) => serde_json::from_slice(&b).ok(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(T::default()),
+        Err(_) => None,
+    }
+    .unwrap_or_else(|| {
+        UNREAD.store(true, SeqCst);
+        T::default()
+    })
 }
 
 /// Written beside the old file first, so a crash never leaves half a file.
 fn save<T: Serialize>(file: &str, value: &T) {
     let (dir, fresh) = (data_dir(), data_dir().join(format!("{file}.new")));
-    if std::fs::create_dir_all(&dir).is_ok() && serde_json::to_vec_pretty(value).is_ok_and(|b| std::fs::write(&fresh, b).is_ok()) {
-        let _ = std::fs::rename(fresh, dir.join(file));
+    let saved = std::fs::create_dir_all(&dir)
+        .and_then(|()| Ok(serde_json::to_vec_pretty(value)?))
+        .and_then(|b| std::fs::write(&fresh, b))
+        .and_then(|()| std::fs::rename(&fresh, dir.join(file)));
+    if let Err(e) = saved {
+        trouble::note(Problem::Save, &e);
     }
 }
 
@@ -199,7 +222,7 @@ fn check(hub: State<Hub>, force: bool) -> Result<(), String> {
     if age < if force { JUST_ASKED } else { FRESH } {
         return Ok(());
     }
-    let answers: Vec<(&App, Result<Release, String>)> = std::thread::scope(|s| {
+    let answers: Vec<(&App, Result<Release, trouble::Fault>)> = std::thread::scope(|s| {
         let asks: Vec<_> = APPS.iter().chain([&HUB]).filter(|a| a.repo.is_some()).map(|a| (a, s.spawn(move || releases::latest(a)))).collect();
         asks.into_iter().map(|(a, t)| (a, t.join().unwrap_or_else(|_| Err("Couldn't check.".into())))).collect()
     });
@@ -211,8 +234,12 @@ fn check(hub: State<Hub>, force: bool) -> Result<(), String> {
                 any = true;
                 known.releases.insert(app.id.into(), r);
             }
-            Err(e) if app.id != HUB.id => problem = Some((app.name, e)),
-            Err(_) => {}
+            Err(e) => {
+                let e = e.told();
+                if app.id != HUB.id {
+                    problem = Some((app.name, e));
+                }
+            }
         }
     }
     if any {
@@ -256,7 +283,10 @@ fn open(hub: State<Hub>, id: String, settings: bool) -> Result<(), String> {
     if settings && opens_settings(app, found.version.as_deref()) {
         run.arg("--settings");
     }
-    run.spawn().map(|_| ()).map_err(|e| format!("Couldn't open {}. {e}", app.name))
+    trouble::quietly(|| run.spawn()).map(|_| ()).map_err(|e| {
+        trouble::no_app();
+        format!("Couldn't open {}. {e}", app.name)
+    })
 }
 
 /// Closes an open app the polite way. `false`: it is still open, perhaps asking about unsaved work.
@@ -265,7 +295,7 @@ fn close_app(hub: State<Hub>, id: String) -> Result<bool, String> {
     let (app, found) = get(&hub, &id)?;
     match app.quit {
         Some(quit) => {
-            let _ = Command::new(&found.exe).arg(quit).spawn();
+            let _ = trouble::quietly(|| Command::new(&found.exe).arg(quit).spawn());
         }
         None => installed::ask_to_close(&installed::running(&found.exe)),
     }
@@ -282,7 +312,11 @@ fn close_app(hub: State<Hub>, id: String) -> Result<bool, String> {
 fn remove(hub: State<Hub>, id: String) -> Result<(), String> {
     let (app, found) = get(&hub, &id)?;
     let (exe, args) = found.uninstall.as_deref().and_then(installed::split_command).ok_or("Windows has no uninstaller for this app.")?;
-    Command::new(exe).raw_arg(args).status().map(|_| ()).map_err(|e| format!("Couldn't open {}'s uninstaller. {e}", app.name))
+    trouble::quietly(|| Command::new(exe).raw_arg(args).spawn()).and_then(|mut u| u.wait()).map(|_| ()).map_err(|e| {
+        // No number: what Windows says can depend on the app.
+        trouble::note(Problem::Uninstaller, problems::Detail::None);
+        format!("Couldn't open {}'s uninstaller. {e}", app.name)
+    })
 }
 
 /// Opens a page or a folder the way a double-click does.
@@ -291,7 +325,12 @@ fn shell_open(what: &std::ffi::OsStr) {
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
     let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
     let (verb, what) = (wide("open".as_ref()), wide(what));
-    unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), what.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
+    let opened = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), what.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) } as isize;
+    // Windows' way of saying yes is any number above 32.
+    if opened <= 32 {
+        // No number: some only fit a folder, and only a few apps' setups are shown in one.
+        trouble::note(Problem::Shell, problems::Detail::None);
+    }
 }
 
 /// Opens an app's GitHub page. Only pages from the catalog, never a link from the window.
@@ -334,14 +373,12 @@ fn setup_info(hub: State<Hub>, mode: State<setup::Mode>) -> SetupInfo {
 }
 
 #[tauri::command(async)]
-fn setup_run(mode: State<setup::Mode>, desktop: bool) -> Result<(), String> {
+fn setup_run(mode: State<setup::Mode>, desktop: bool) -> Result<String, String> {
     match *mode {
         setup::Mode::Hub => Err("This copy isn't a setup.".into()),
-        setup::Mode::Uninstall => {
-            setup::uninstall();
-            Ok(())
-        }
-        _ => setup::install(desktop),
+        // What had to stay, or nothing.
+        setup::Mode::Uninstall => setup::uninstall(),
+        _ => setup::install(desktop).map(|()| String::new()),
     }
 }
 
@@ -406,8 +443,14 @@ fn main() {
     builder
         .manage(Hub { prefs: Mutex::new(prefs), known: Mutex::new(load("releases.json")), queue: Default::default() })
         .manage(mode)
-        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, show_setups, set_prefs, setup_info, setup_run, setup_launch])
+        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, show_setups, set_prefs, setup_info, setup_run, setup_launch, trouble::problem_log, trouble::clear_problems, trouble::record_problems, trouble::ended_badly, trouble::page_problem])
         .setup(move |app| {
+            if is_hub {
+                trouble::start();
+                if UNREAD.swap(false, SeqCst) {
+                    trouble::note(Problem::Load, problems::Detail::None);
+                }
+            }
             let (url, title, w, h) = match mode {
                 setup::Mode::Hub => ("index.html", "Seikatsu", 1200.0, 780.0),
                 setup::Mode::Uninstall => ("setup.html", "Uninstall Seikatsu", 860.0, 540.0),
@@ -428,7 +471,10 @@ fn main() {
             if is_hub {
                 window = window.min_inner_size(980.0, 660.0);
             }
-            window.build()?;
+            let built = window.build()?;
+            if let Ok(hwnd) = built.hwnd() {
+                trouble::at_sign_out(hwnd.0);
+            }
             // The page shows the window once it has painted; this is the fallback.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -439,8 +485,13 @@ fn main() {
             });
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("Seikatsu couldn't start");
+        .build(tauri::generate_context!())
+        .expect("Seikatsu couldn't start")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                problems::finish();
+            }
+        });
 }
 
 #[cfg(test)]

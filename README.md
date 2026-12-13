@@ -19,6 +19,7 @@ Free · No account · No administrator needed
 - 🌸 **Watch the crest fill.** Every app is a petal, and it lights up once the app is yours.
 - 🗝️ **Open, read, remove.** Select an app to open it or its settings, see what's new or uninstall it.
 - 🖋️ **Find a note.** With Zakki installed, type a word to search your notes, and click one to open it. The search stays on your PC.
+- 🩹 **See what went wrong.** **Preferences**, then **Problems** lists it with something to try. It never says which apps you have, and it's never sent anywhere.
 
 ## Nine themes
 

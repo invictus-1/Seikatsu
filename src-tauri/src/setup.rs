@@ -5,6 +5,7 @@
 //! window, and installing copies that same file. Per user, no administrator.
 
 use crate::installed;
+use crate::trouble::{quietly, raised};
 use mslnk::ShellLink;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -40,7 +41,7 @@ fn env(name: &str) -> PathBuf {
 }
 
 /// SEIKATSU_TEST_DIR keeps everything (files, shortcuts) in one folder and leaves the registry alone.
-fn test_dir() -> Option<PathBuf> {
+pub fn test_dir() -> Option<PathBuf> {
     std::env::var_os("SEIKATSU_TEST_DIR").map(PathBuf::from)
 }
 
@@ -129,8 +130,73 @@ pub fn left_over(name: &str) -> bool {
     ours && !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// Every folder on the way to `file` is a real one, not a link to somewhere else.
+fn no_links(file: &Path) -> bool {
+    file.ancestors().skip(1).all(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()))
+}
+
+/// Removes the list of problems from Seikatsu's data folder: its own three files and the folder, never whatever else
+/// is there. Run as administrator it doesn't go through a link, which anyone could have put there to lead it to a
+/// folder that isn't theirs. Says whether the list is gone.
+fn forget_problems(data: &Path, admin: bool) -> bool {
+    const FILES: [&str; 3] = ["problems.txt", "problems.tmp", "open.txt"];
+    let dir = data.join("Problems");
+    let gone = || FILES.iter().all(|f| std::fs::symlink_metadata(dir.join(f)).is_err());
+    if admin && !no_links(&dir.join(FILES[0])) {
+        return gone();
+    }
+    // Another program may be reading one of them, so this is tried for a moment.
+    for wait in [0, 250, 250, 500] {
+        std::thread::sleep(Duration::from_millis(wait));
+        for f in FILES {
+            let _ = std::fs::remove_file(dir.join(f));
+        }
+        if std::fs::remove_dir(&dir).is_ok() || !dir.exists() {
+            return true;
+        }
+    }
+    gone()
+}
+
+/// Empties Seikatsu's data folder of what Seikatsu itself keeps. As administrator nothing behind a link is touched.
+/// Says what had to stay.
+fn forget(data: &Path, admin: bool) -> String {
+    let mut left = String::new();
+    // First, while the folder is as Seikatsu left it.
+    if !forget_problems(data, admin) {
+        left += "The list of problems Seikatsu kept (the file problems.txt) couldn't be deleted. It names no apps, only what went wrong and when. ";
+    }
+    if admin && data.exists() && !no_links(&data.join("settings.json")) {
+        left += &format!("{} leads to another folder through a link, so with administrator rights nothing in it was deleted. ", data.display());
+        return left;
+    }
+    // A browser process may hold its cache a moment longer.
+    for _ in 0..10 {
+        let _ = std::fs::remove_dir_all(data.join("webview"));
+        if !data.join("webview").exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let _ = std::fs::remove_dir_all(data.join("downloads"));
+    for file in ["settings.json", "releases.json", "settings.json.new", "releases.json.new"] {
+        let _ = std::fs::remove_file(data.join(file));
+    }
+    let _ = std::fs::remove_dir(data);
+    if ["webview", "downloads", "settings.json", "releases.json"].iter().any(|f| data.join(f).exists()) {
+        left += &format!("Some of Seikatsu's own files couldn't be deleted. You can delete the folder {} yourself. ", data.display());
+    }
+    left
+}
+
 /// Removes Seikatsu and nothing else: the apps it installed stay. Its exe goes once it has closed.
-pub fn uninstall() {
+/// The answer is what had to stay, to say at the end, or nothing.
+pub fn uninstall() -> Result<String, String> {
+    let admin = raised();
+    // Before anything is gone: what stays behind a link would have no uninstaller any more.
+    if admin && dir().exists() && !no_links(&dir().join(EXE)) {
+        return Err(format!("{} leads to another folder through a link, and with administrator rights nothing behind a link is deleted. Start this without those rights, or delete that folder yourself.", dir().display()));
+    }
     // This uninstaller may be the installed exe too, so it leaves itself out.
     let exe = dir().join(EXE);
     let open = || installed::running(&exe).into_iter().filter(|id| *id != std::process::id()).collect::<Vec<_>>();
@@ -141,20 +207,7 @@ pub fn uninstall() {
         }
         std::thread::sleep(Duration::from_millis(150));
     }
-    // Only what Seikatsu itself keeps. A browser process may hold its cache a moment longer.
-    let data = crate::data_dir();
-    for _ in 0..10 {
-        let _ = std::fs::remove_dir_all(data.join("webview"));
-        if !data.join("webview").exists() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    let _ = std::fs::remove_dir_all(data.join("downloads"));
-    for file in ["settings.json", "releases.json"] {
-        let _ = std::fs::remove_file(data.join(file));
-    }
-    let _ = std::fs::remove_dir(&data);
+    let mut left = forget(&crate::data_dir(), admin);
     let _ = std::fs::remove_file(start_link());
     let _ = std::fs::remove_file(desktop_link());
     if test_dir().is_none() {
@@ -167,10 +220,14 @@ pub fn uninstall() {
         let _ = std::fs::rename(&exe, std::env::temp_dir().join(format!("seikatsu-uninstalled-{}.tmp", std::process::id())));
     }
     let _ = std::fs::remove_dir(dir());
+    if exe.exists() {
+        left += &format!("Seikatsu's own file couldn't be deleted. You can delete the folder {} yourself. ", dir().display());
+    }
+    Ok(left.trim_end().into())
 }
 
 pub fn launch() -> Result<(), String> {
-    Command::new(dir().join(EXE)).current_dir(dir()).spawn().map(|_| ()).map_err(|e| format!("Couldn't open Seikatsu. {e}"))
+    quietly(|| Command::new(dir().join(EXE)).current_dir(dir()).spawn()).map(|_| ()).map_err(|e| format!("Couldn't open Seikatsu. {e}"))
 }
 
 #[cfg(test)]
@@ -183,6 +240,52 @@ mod tests {
         for other in ["shoko-uninstalled-.tmp", "word-uninstalled-1.tmp", "shoko-uninstalled-1.exe", "shoko-uninstalled-1a.tmp", "x"] {
             assert!(!left_over(other), "{other}");
         }
+    }
+
+    #[test]
+    fn removing_never_empties_another_folder() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("seikatsu-links-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (data, other) = (root.join("data"), root.join("other"));
+        let link = |at: &Path, to: &Path| assert!(Command::new("cmd").args(["/c", "mklink", "/J"]).arg(at).arg(to).output().unwrap().status.success());
+        let fill = |dir: &Path| {
+            for f in ["Problems/problems.txt", "Problems/open.txt", "settings.json", "webview/x", "downloads/x"] {
+                fs::create_dir_all(dir.join(f).parent().unwrap()).unwrap();
+                fs::write(dir.join(f), "x").unwrap();
+            }
+        };
+        // As it is on every PC: everything goes.
+        fill(&data);
+        assert_eq!(forget(&data, true), "");
+        assert!(!data.exists());
+        // The data folder is a link: an administrator's rights aren't used behind it, and that is said.
+        fill(&other);
+        fs::write(other.join("Problems/theirs.txt"), "x").unwrap();
+        link(&data, &other);
+        let left = forget(&data, true);
+        assert!(left.contains("problems.txt") && left.contains("through a link"), "{left}");
+        for f in ["Problems/problems.txt", "settings.json", "webview/x", "downloads/x"] {
+            assert!(other.join(f).exists(), "{f}");
+        }
+        // The same if the link is higher up.
+        link(&root.join("up"), &root);
+        assert!(forget(&root.join("up/other"), true).contains("through a link") && other.join("settings.json").exists());
+        // The person's own rights: Seikatsu's things go, and nothing else.
+        assert_eq!(forget(&data, false), "");
+        assert!(!other.join("Problems/problems.txt").exists() && !other.join("settings.json").exists() && other.join("Problems/theirs.txt").exists());
+        assert!(fs::symlink_metadata(&data).is_err());
+        // Folders inside are links: only the links go, or nothing.
+        fill(&other);
+        fs::create_dir_all(&data).unwrap();
+        for f in ["Problems", "webview", "downloads"] {
+            link(&data.join(f), &other.join(f));
+        }
+        assert!(forget(&data, true).contains("problems.txt"));
+        for f in ["Problems/problems.txt", "webview/x", "downloads/x"] {
+            assert!(other.join(f).exists(), "{f}");
+        }
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

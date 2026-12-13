@@ -2,7 +2,9 @@
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
 //! Searching Zakki's notes. Zakki does the looking; the answers are shown and never saved.
+//! The file isn't named after that: the problem log gives the file something crashed in.
 
+use crate::trouble::{no_app, quietly};
 use crate::{catalog, installed, releases, Hub};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
@@ -42,14 +44,14 @@ fn tidy(words: &str) -> String {
 
 fn ask(exe: &Path, words: &str) -> Result<Vec<Note>, String> {
     let fail = || "Zakki couldn't search your notes.".to_string();
-    let mut zakki = Command::new(exe)
+    let mut zakki = Command::new(exe);
+    zakki
         .args(["--find-notes", words])
         .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| fail())?;
+        .stderr(Stdio::null());
+    let mut zakki = quietly(|| zakki.spawn()).map_err(|_| fail())?;
     let out = zakki.stdout.take().ok_or_else(fail)?;
     let (send, got) = mpsc::channel();
     std::thread::spawn(move || {
@@ -69,7 +71,7 @@ pub fn find_notes(hub: State<Hub>, words: String) -> Result<Vec<Note>, String> {
     if words.is_empty() {
         return Ok(Vec::new());
     }
-    ask(&zakki(&hub)?, &words)
+    ask(&zakki(&hub)?, &words).inspect_err(|_| no_app())
 }
 
 /// Opens one note, or with `words` Zakki's own search.
@@ -89,7 +91,10 @@ pub fn open_note(hub: State<Hub>, path: Option<String>, line: u32, locked: bool,
             run.args(["--search", &tidy(&words)]);
         }
     }
-    run.spawn().map(|_| ()).map_err(|e| format!("Couldn't open Zakki. {e}"))
+    quietly(|| run.spawn()).map(|_| ()).map_err(|e| {
+        no_app();
+        format!("Couldn't open Zakki. {e}")
+    })
 }
 
 #[cfg(test)]

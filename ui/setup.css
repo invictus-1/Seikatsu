@@ -9,7 +9,7 @@ section { display: flex; flex-direction: column; align-items: flex-start; gap: 1
 section > * { animation: in .5s var(--ease) backwards; animation-delay: calc(var(--wait, 0ms) + 60ms); }
 section .kanji { font: 800 84px/1.2 Mincho, serif; padding-bottom: .04em; }
 h1 { font-size: 31px; }
-#text { font-size: 15px; color: var(--ink); min-height: 46px; max-width: 36ch; }
+#text { overflow-wrap: anywhere; font-size: 15px; color: var(--ink); min-height: 46px; max-width: 36ch; }
 #go { height: 48px; min-width: 170px; font-size: 16px; }
 #no { height: 48px; }
 #where { overflow-wrap: anywhere; user-select: text; min-height: 20px; }

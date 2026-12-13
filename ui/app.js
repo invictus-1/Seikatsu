@@ -2,11 +2,14 @@
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
 import { crest, dust, now, open, still, wear } from './lacquer.js';
+import { problems, watchPage } from './problems.js';
 import { MEANS, THEMES } from './themes.js';
 
 // In a plain browser (npm-free design work and the README's pictures) dev/mock.js stands in for Rust.
 const T = window.__TAURI__ ?? (await import('../dev/mock.js')).default;
 const call = T.core.invoke;
+watchPage(call);
+const trouble = problems(call);
 const win = T.window.getCurrentWindow();
 const $ = (id) => document.getElementById(id);
 const make = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
@@ -449,6 +452,7 @@ $('prefs').addEventListener('change', (e) => {
 });
 $('prefs').addEventListener('click', (e) => { if (e.target === $('prefs')) $('prefs').close(); });
 $('prefs-close').addEventListener('click', () => $('prefs').close());
+$('problems-open').addEventListener('click', () => { $('prefs').close(); trouble.open(); });
 $('hub-page').addEventListener('click', () => call('page', { id: 'seikatsu' }));
 
 $('win-min').addEventListener('click', () => win.minimize());
@@ -460,10 +464,11 @@ $('win-close').addEventListener('click', async () => {
 });
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('prefs').open && !e.isComposing) {
+  const asking = $('prefs').open || $('problems').open;
+  if (e.key === 'Escape' && !asking && !e.isComposing) {
     if ($('seek').value) { e.preventDefault(); forget(); $('seek').focus(); } else if (shown) show(null);
   }
-  if (e.key.toLowerCase() === 'f' && e.ctrlKey && !$('prefs').open) { e.preventDefault(); if (!$('seek').hidden) { $('seek').focus(); $('seek').select(); } }
+  if (e.key.toLowerCase() === 'f' && e.ctrlKey && !asking) { e.preventDefault(); if (!$('seek').hidden) { $('seek').focus(); $('seek').select(); } }
   if (e.key === 'F5') { e.preventDefault(); check(true); }
   const at = document.activeElement?.closest?.('.tile');
   const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
@@ -499,4 +504,5 @@ document.documentElement.classList.add('ready');
 await document.fonts.ready;
 await win.show();
 win.setFocus?.();
+trouble.afterCrash();
 if (view.prefs.checkOnOpen) check(false);
