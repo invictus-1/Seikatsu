@@ -14,7 +14,7 @@ Free · No account · No administrator needed
 
 ## One window for everything
 
-- 🔴 **See every update at once.** A pink scroll means an update is ready. **Update all** takes care of nearly all of them. For Katsudō, Saihai and Zakki you double-click the checked setup yourself, because antivirus programs are touchy about those three.
+- 🔴 **See every update at once.** A pink scroll means an update is ready. **Update all** takes care of nearly all of them. For Katsudō, Saihai, Zakki and Shimatsu you double-click the checked setup yourself, because antivirus programs are touchy about those four.
 - 🏮 **Choose what you want.** Take one app or the whole set. They download together and install one by one.
 - 🌸 **Watch the crest fill.** Every app is a petal, and it lights up once the app is yours.
 - 🗝️ **Open, read, remove.** Select an app to open it or its settings, see what's new or uninstall it.
@@ -37,7 +37,7 @@ Every app has its own page, with its own download and a place to report problems
 <a href="https://github.com/invictus-1/Ongaku"><img src="docs/apps/ongaku.svg" width="32%" alt="Ongaku: Music &amp; Audiobook Player"></a> <a href="https://github.com/invictus-1/Kanade"><img src="docs/apps/kanade.svg" width="32%" alt="Kanade: Piano Learning"></a> <a href="https://github.com/invictus-1/gazou"><img src="docs/apps/gazou.svg" width="32%" alt="Gazou: Image Viewer"></a><br>
 <a href="https://github.com/invictus-1/Shorui"><img src="docs/apps/shorui.svg" width="32%" alt="Shorui: PDF &amp; Book Reader"></a> <a href="https://github.com/invictus-1/Shoko"><img src="docs/apps/shoko.svg" width="32%" alt="Shoko: File Archiver"></a> <a href="https://github.com/invictus-1/Katsudo"><img src="docs/apps/katsudo.svg" width="32%" alt="Katsudō: Activity Tracker"></a><br>
 <a href="https://github.com/invictus-1/Saihai"><img src="docs/apps/saihai.svg" width="32%" alt="Saihai: Task Manager"></a> <a href="https://github.com/invictus-1/Zakki"><img src="docs/apps/zakki.svg" width="32%" alt="Zakki: Notes &amp; Text Editor"></a> <a href="https://github.com/invictus-1/Kura"><img src="docs/apps/kura.svg" width="32%" alt="Kura: Game Shelf"></a><br>
-<a href="https://github.com/invictus-1/Tenki"><img src="docs/apps/tenki.svg" width="32%" alt="Tenki: Weather"></a>
+<a href="https://github.com/invictus-1/Tenki"><img src="docs/apps/tenki.svg" width="32%" alt="Tenki: Weather"></a> <a href="https://github.com/invictus-1/Shimatsu"><img src="docs/apps/shimatsu.svg" width="32%" alt="Shimatsu: App Uninstaller"></a>
 
 </div>
 

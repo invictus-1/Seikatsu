@@ -157,6 +157,14 @@ pub const APPS: &[App] = &[
         quit: Some("--quit"), closes_itself: true, settings_since: Some("0.3.0"), least: "0.4.0", signed: Signed::Minisign(SUITE),
         ..BASE
     },
+    App {
+        id: "shimatsu", kanji: "始末", name: "Shimatsu", english: "App Uninstaller",
+        about: "Removes programs and cleans up what they leave behind. It says what each thing is and keeps it for 30 days, in case you want it back.",
+        repo: Some("invictus-1/Shimatsu"), asset: "Shimatsu-Setup-", exe: "shimatsu.exe", key: "Shimatsu", dirs: &["Shimatsu"], update: &["--quiet"],
+        closes_itself: true, admin: true, by_hand: true, settings_since: Some("1.0.0"), least: "1.0.0", signed: Signed::Minisign(SUITE),
+        note: "Windows will ask for an administrator. It is new and unsigned, so an antivirus may object.",
+        ..BASE
+    },
 ];
 
 /// Seikatsu itself, for its own updates.

@@ -27,6 +27,7 @@ icons = {
     'zakki': '雑記/docs/icon.png',
     'kura': 'Kura/src-tauri/icons/icon.png',
     'tenki': '天気/src-tauri/icons/icon.png',
+    'shimatsu': '始末/docs/icon.png',
 }
 for name, path in icons.items():
     source = next((p for p in (suite / path, suite.parent / path) if p.exists()), None)

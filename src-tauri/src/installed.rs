@@ -22,7 +22,7 @@ pub struct Found {
 
 fn entry(app: &App) -> Option<RegKey> {
     let path = format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", app.key);
-    // An app that needs no administrator registers for this user; only Saihai is for everyone.
+    // An app that needs no administrator registers for this user; only Saihai and Shimatsu are for everyone.
     let root = if app.admin { HKEY_LOCAL_MACHINE } else { HKEY_CURRENT_USER };
     RegKey::predef(root).open_subkey_with_flags(path, KEY_READ | KEY_WOW64_64KEY).ok()
 }
