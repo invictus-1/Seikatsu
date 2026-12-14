@@ -28,3 +28,17 @@ test('clearing a query also removes the old note previews', () => {
   });
   assert.equal(fields.found.textContent, '');
 });
+
+test('a missing or incomplete check never promises all apps are current', () => {
+  const state = app.slice(app.indexOf('function paintSuite()'), app.indexOf('/** Release notes'));
+  const nodes = { crest: { dataset: {}, classList: { toggle() {} } } };
+  const render = (asked, latest, checking) => {
+    runInNewContext(state + '\npaintSuite();', {
+      $: id => nodes[id] ??= {}, checking, crest() {}, now: () => ({ id: 'royal' }),
+      picked: new Set(), updates: () => [], yours: () => [], working: () => false,
+      view: { asked, apps: [{ id: 'demo', here: true, installed: '1.0.0', latest }] },
+    });
+    return nodes.subline.textContent;
+  };
+  for (const s of [render(0, null, false), render(1, '1.0.0', true)]) assert.doesNotMatch(s, /up to date/);
+});

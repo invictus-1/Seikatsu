@@ -148,10 +148,10 @@ function paintSuite() {
     act.textContent = 'Show the folder';
   } else if (have === view.apps.length) {
     head = 'The set is complete';
-    sub = `All ${have} apps are here and up to date.`;
+    sub = `All ${have} apps are installed.`;
     act.hidden = true;
   } else {
-    head = have ? 'Everything is up to date' : 'Choose your apps';
+    head = have ? 'Your apps' : 'Choose your apps';
     sub = have ? `${have} of ${view.apps.length} apps are here. Pick more from the tray.` : 'Pick any you like from the tray, or take the whole set.';
     act.textContent = have ? 'Select the rest' : 'Select all';
   }
@@ -282,7 +282,10 @@ async function check(force) {
     if (force) {
       await new Promise((r) => setTimeout(r, Math.max(0, 600 - (performance.now() - before))));
       view = await call('view');
-      if (!updates().length) toast('Everything you have is up to date.');
+      if (!updates().length && !view.hubUpdate) {
+        const unknown = view.apps.some((a) => a.here && (!a.installed || !a.latest));
+        toast(unknown ? "Some versions couldn't be compared." : 'No new updates found in the last check.');
+      }
     }
   } catch (e) {
     toast(String(e));

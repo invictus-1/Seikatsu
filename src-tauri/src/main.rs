@@ -235,14 +235,13 @@ fn check(hub: State<Hub>, force: bool) -> Result<(), String> {
             }
             Err(e) => {
                 let e = e.told();
-                if app.id != HUB.id {
-                    problem = Some((app.name, e));
-                }
+                problem = Some((app.name, e));
             }
         }
     }
     if any {
-        known.asked = now();
+        // Partial results are useful, but can't stand in for a successful check on retry.
+        known.asked = if problem.is_none() { now() } else { 0 };
         save("releases.json", &*known);
     }
     match problem {
