@@ -301,6 +301,7 @@ function get(ids) {
 }
 
 T.event.listen('job', async ({ payload: j }) => {
+  if (j.phase === 'queued') warned = null;
   const was = jobs.get(j.id)?.phase;
   const a = view.apps.find((x) => x.id === j.id);
   if (j.id === 'seikatsu' && j.error) toast(j.error);
@@ -468,9 +469,16 @@ $('hub-page').addEventListener('click', () => call('page', { id: 'seikatsu' }));
 
 $('win-min').addEventListener('click', () => win.minimize());
 $('win-max').addEventListener('click', () => win.toggleMaximize());
-let warned = false;
+let warned = null;
 $('win-close').addEventListener('click', async () => {
-  if (!warned && (await call('busy'))) { warned = true; return toast('Apps are still being installed. Close again to stop.'); }
+  if (await call('busy')) {
+    const now = performance.now();
+    if (warned === null || now - warned > 5200) {
+      warned = now;
+      return toast('Work is in progress. Close again within five seconds to leave. Open setups may continue.');
+    }
+    if (now - warned < 450) return;
+  }
   win.close();
 });
 

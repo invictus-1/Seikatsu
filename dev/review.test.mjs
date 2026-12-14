@@ -54,3 +54,19 @@ test('a failed setup restores choices and a way to cancel removal', async () => 
     assert.equal(nodes[removing ? 'no' : 'desk'].hidden, false);
   }
 });
+
+test('a warning for an earlier job does not consent to closing a later job', async () => {
+  const clicks = {};
+  let count = 0, exits = 0, now = 100;
+  runInNewContext(app.slice(app.indexOf("$('win-min')"), app.indexOf("addEventListener('keydown', (e) => {\n  const asking")), {
+    $: id => ({ addEventListener: (_, f) => { clicks[id] = f; } }),
+    call: async () => true, win: { close: () => exits++ }, toast: () => count++, performance: { now: () => now },
+  });
+  await clicks['win-close']();
+  now += 10000;
+  await clicks['win-close']();
+  assert.deepEqual([count, exits], [2, 0]);
+  now += 1000;
+  await clicks['win-close']();
+  assert.equal(exits, 1);
+});
