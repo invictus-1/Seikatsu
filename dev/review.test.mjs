@@ -14,3 +14,8 @@ test('the removal action only directs people to the Windows app list', () => {
   assert.ok(remove.includes('shell_open(removal_target(&found)?'));
   assert.ok(!main.includes('.raw_arg('));
 });
+
+test('an elevated start stops before WebView, cleanup, settings and app discovery', () => {
+  const startup = main.slice(main.indexOf('fn main()'), main.indexOf('if !webview2::ensure'));
+  assert.match(startup, /if trouble::raised\(\) \{[^}]*return;/);
+});

@@ -403,6 +403,11 @@ fn main() {
         use windows_sys::Win32::System::LibraryLoader::{SetDefaultDllDirectories, LOAD_LIBRARY_SEARCH_SYSTEM32};
         unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
     }
+    // All modes work with this user's files, registrations and shortcuts.
+    if trouble::raised() {
+        webview2::normal_start();
+        return;
+    }
     if !webview2::ensure("Seikatsu", false) {
         std::process::exit(1);
     }
