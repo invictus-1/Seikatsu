@@ -188,7 +188,7 @@ function paintDetail() {
   else if (!a.here) row.append(btn('gold', 'Install', 'get'));
   if (a.here) row.append(btn(a.update || j?.phase === 'open' ? 'quiet' : 'gold', 'Open', 'open'), btn('quiet', 'Settings', 'settings'));
   if (a.repo) links.append(btn('', 'GitHub page', 'page'));
-  if (a.removable && !working(a.id)) links.append(btn('', 'Uninstall', 'remove'));
+  if (a.here && a.removable && !working(a.id)) links.append(btn('', 'Remove in Windows…', 'remove'));
   box.replaceChildren(btn('back', '← All apps', 'back'), big, title, make('p', 'about', a.about));
   if (j?.phase === 'failed') box.append(make('p', 'warn', j.error));
   else if (j?.phase === 'open') box.append(make('p', 'warn', `${a.name} is open, so it wasn't updated. Anything unsaved will still be asked about.`));
@@ -374,7 +374,10 @@ $('detail').addEventListener('click', async (e) => {
     attempt(call('open', { id, settings: true }));
     if (!a.settings) toast(`Opening ${a.name}. Its settings are inside.`);
   }
-  if (act === 'remove') { await attempt(call('remove', { id })); await refresh(); }
+  if (act === 'remove') {
+    toast(`Find ${a.name} in Windows Settings and check the name before choosing Uninstall.`);
+    await attempt(call('remove', { id }));
+  }
   if (act === 'close') {
     e.target.disabled = true;
     const closed = await attempt(call('close_app', { id }));

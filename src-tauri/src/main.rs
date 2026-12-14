@@ -21,7 +21,6 @@ use problem_list::Problem;
 use releases::Release;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -310,17 +309,23 @@ fn close_app(hub: State<Hub>, id: String) -> Result<bool, String> {
 
 #[tauri::command(async)]
 fn remove(hub: State<Hub>, id: String) -> Result<(), String> {
-    let (app, found) = get(&hub, &id)?;
-    let (exe, args) = found.uninstall.as_deref().and_then(installed::split_command).ok_or("Windows has no uninstaller for this app.")?;
-    trouble::quietly(|| Command::new(exe).raw_arg(args).spawn()).and_then(|mut u| u.wait()).map(|_| ()).map_err(|e| {
-        // No number: what Windows says can depend on the app.
-        trouble::note(Problem::Uninstaller, problems::Detail::None);
-        format!("Couldn't open {}'s uninstaller. {e}", app.name)
-    })
+    // A registration can be stale or belong to something else. Never run its command.
+    let (_, found) = get(&hub, &id)?;
+    if trouble::raised() {
+        return Err("Open Installed apps in Windows Settings to remove an app.".into());
+    }
+    shell_open(removal_target(&found)?.as_ref()).then_some(()).ok_or_else(|| "Open the Apps list in Windows Settings.".into())
+}
+
+fn removal_target(found: &installed::Found) -> Result<&'static str, String> {
+    if found.uninstall.is_none() {
+        return Err("Windows no longer lists a removal option for this app.".into());
+    }
+    Ok("ms-settings:appsfeatures")
 }
 
 /// Opens a page or a folder the way a double-click does.
-fn shell_open(what: &std::ffi::OsStr) {
+fn shell_open(what: &std::ffi::OsStr) -> bool {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
     let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
@@ -331,6 +336,7 @@ fn shell_open(what: &std::ffi::OsStr) {
         // No number: some only fit a folder, and only a few apps' setups are shown in one.
         trouble::note(Problem::Shell, problems::Detail::None);
     }
+    opened > 32
 }
 
 /// Opens an app's GitHub page. Only pages from the catalog, never a link from the window.
@@ -497,6 +503,21 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_different_programs_registration_never_selects_the_removal_target() {
+        let mut found = installed::Found {
+            exe: PathBuf::from(r"C:\Sample\PaperGarden\garden.exe"),
+            version: Some("1.2.3".into()),
+            uninstall: Some(r#""C:\Sample\BlueMoon\remove.exe" /sample"#.into()),
+        };
+        // Only compare strings. No registry, file access, process or Windows Settings.
+        assert_eq!(removal_target(&found).unwrap(), "ms-settings:appsfeatures");
+        found.uninstall = Some("sample text".into());
+        assert_eq!(removal_target(&found).unwrap(), "ms-settings:appsfeatures");
+        found.uninstall = None;
+        assert!(removal_target(&found).is_err());
+    }
 
     #[test]
     fn only_the_old_default_theme_moves() {
