@@ -81,14 +81,41 @@ fn failed(h: &AppHandle, id: &'static str, e: Fault) {
 fn folder(id: &str) -> Result<PathBuf, Fault> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let dir = crate::data_dir().join("downloads").join(format!("{id}-{}-{stamp}", std::process::id()));
-    std::fs::create_dir_all(&dir).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't make a folder for the download. {e}")))?;
+    let parent = dir.parent().unwrap();
+    std::fs::create_dir_all(parent).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't create the downloads folder. {e}")))?;
+    if !crate::setup::no_links(&dir) {
+        return Err(Fault::new(Problem::Disk, Detail::None, "The downloads folder goes through a link."));
+    }
+    std::fs::create_dir(&dir).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't make a folder for the download. {e}")))?;
     Ok(dir)
 }
 
 fn clean(file: &Path) {
-    if let Some(dir) = file.parent() {
-        let _ = std::fs::remove_dir_all(dir);
+    if let Some(dir) = file.parent().filter(|_| crate::setup::no_links(file)) {
+        let _ = std::fs::remove_file(file);
+        let _ = std::fs::remove_dir(dir);
     }
+}
+
+/// A crash may leave an unfinished setup. Never recursively empty a folder just because it is old.
+pub fn clean_old(dir: &Path) {
+    let Some(name) = dir.file_name().and_then(|s| s.to_str()) else { return };
+    let mut parts = name.split('-');
+    let Some(id) = parts.next() else { return };
+    if (id != "yours" && catalog::find(id).is_none()) || parts.clone().count() != 2
+        || !parts.all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        || !crate::setup::no_links(&dir.join("entry")) {
+        return;
+    }
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let file = entry.file_name();
+        let Some(name) = file.to_str() else { continue };
+        let ours = |a: &App| (a.id == id || (id == "yours" && a.by_hand)) && name.starts_with(a.asset);
+        if name.ends_with(".exe") && catalog::APPS.iter().chain([&catalog::HUB]).any(ours) {
+            clean(&entry.path());
+        }
+    }
+    let _ = std::fs::remove_dir(dir);
 }
 
 fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Ready, Fault> {
@@ -212,6 +239,21 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unrelated_downloads_survive_cleanup() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("kura-{}-{}", std::process::id(), crate::now()));
+        fs::create_dir(&dir).unwrap();
+        let setup = dir.join("Kura-Setup-1.0.0.exe");
+        let personal = dir.join("draft.txt");
+        fs::write(&setup, b"sample").unwrap();
+        fs::write(&personal, b"keep").unwrap();
+        clean_old(&dir);
+        assert!(personal.is_file() && !setup.exists());
+        fs::remove_file(personal).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
 
     #[test]
     fn a_missing_registration_does_not_allow_a_hub_downgrade() {

@@ -425,9 +425,12 @@ fn main() {
         }
         // Setups left behind by a crash.
         std::thread::spawn(|| {
-            let old = std::fs::read_dir(data_dir().join("downloads")).into_iter().flatten().flatten();
-            for d in old.filter(|d| d.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() > 86_400))) {
-                let _ = std::fs::remove_dir_all(d.path());
+            let downloads = data_dir().join("downloads");
+            if setup::no_links(&downloads.join("entry")) {
+                let old = std::fs::read_dir(downloads).into_iter().flatten().flatten();
+                for d in old.filter(|d| d.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() > 86_400))) {
+                    jobs::clean_old(&d.path());
+                }
             }
             // Uninstallers that stepped aside, because a running exe can't be deleted.
             for f in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
