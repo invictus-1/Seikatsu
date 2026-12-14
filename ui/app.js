@@ -226,7 +226,11 @@ let turn = 0;
 function seek() {
   const words = $('seek').value.trim(), mine = ++turn;
   clearTimeout(seek.t);
-  if (!words) { found = null; return paintDetail(); }
+  if (!words) {
+    found = null;
+    $('found').replaceChildren();
+    return paintDetail();
+  }
   seek.t = setTimeout(async () => {
     const answer = await call('find_notes', { words }).then((notes) => ({ words, notes }), (e) => ({ words, error: String(e) }));
     if (mine !== turn) return;
@@ -262,6 +266,7 @@ function paint() {
 
 async function refresh() {
   view = await call('view');
+  if (!view.apps.some((a) => a.searches) && ($('seek').value || found)) forget();
   for (const id of picked) if (view.apps.find((a) => a.id === id)?.here) picked.delete(id);
   for (const a of view.apps) if (a.here && !a.update && jobs.get(a.id)?.phase === 'yours') jobs.delete(a.id);
   paint();

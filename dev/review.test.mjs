@@ -19,3 +19,12 @@ test('an elevated start stops before WebView, cleanup, settings and app discover
   const startup = main.slice(main.indexOf('fn main()'), main.indexOf('if !webview2::ensure'));
   assert.match(startup, /if trouble::raised\(\) \{[^}]*return;/);
 });
+
+test('clearing a query also removes the old note previews', () => {
+  const start = app.indexOf('let turn = 0;');
+  const fields = { seek: { value: '' }, found: { textContent: 'paper lantern', replaceChildren() { this.textContent = ''; } } };
+  runInNewContext(app.slice(start, app.indexOf('const forget =', start)) + '\nseek();', {
+    $: id => fields[id], clearTimeout, paintDetail() {}, found: {},
+  });
+  assert.equal(fields.found.textContent, '');
+});
