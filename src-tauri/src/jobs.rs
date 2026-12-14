@@ -152,11 +152,22 @@ fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Read
 fn hold(r: &Ready) -> Result<std::fs::File, Fault> {
     const FILE_SHARE_READ: u32 = 1;
     let mut held = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(&r.file).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't open the download. {e}")))?;
-    let mut data = Vec::with_capacity(r.release.size as usize);
-    held.read_to_end(&mut data).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't read the download. {e}")))?;
+    let data = read_setup(&mut held, r.release.size)?;
     releases::verify(r.app, &r.release, &data, r.sig.as_deref())?;
     releases::right_version(r.app, &r.release, &r.file)?;
+    if r.stop.load(Ordering::Relaxed) {
+        return Err(releases::CANCELLED.into());
+    }
     Ok(held)
+}
+
+fn read_setup(input: impl Read, expected: u64) -> Result<Vec<u8>, Fault> {
+    let mut data = Vec::new();
+    input.take(expected + 1).read_to_end(&mut data).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't read the download. {e}")))?;
+    if data.len() as u64 != expected {
+        return Err(Fault::new(Problem::Refused, Detail::None, "The download changed size, so nothing was run."));
+    }
+    Ok(data)
 }
 
 /// GitHub may offer something else by now than it did when the page was drawn.
@@ -239,6 +250,15 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_changed_download_is_bounded_and_refused() {
+        let mut input = &b"sample"[..];
+        assert!(read_setup(&mut input, 2).is_err());
+        assert_eq!(input, b"ple");
+        assert!(read_setup(input, 4).is_err());
+        assert_eq!(read_setup(input, 3).unwrap(), b"ple");
+    }
 
     #[test]
     fn unrelated_downloads_survive_cleanup() {
