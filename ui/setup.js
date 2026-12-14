@@ -59,6 +59,8 @@ async function go() {
     else say('Seikatsu is ready', 'Open it and choose your apps.', 'Open Seikatsu');
   } catch (e) {
     step = 'start';
+    $('desk').hidden = removing || info.mode === 'update';
+    $('no').hidden = !removing;
     await bloom(removing);
     say("That didn't work", String(e), 'Try again');
   }

@@ -42,3 +42,15 @@ test('a missing or incomplete check never promises all apps are current', () => 
   };
   for (const s of [render(0, null, false), render(1, '1.0.0', true)]) assert.doesNotMatch(s, /up to date/);
 });
+
+test('a failed setup restores choices and a way to cancel removal', async () => {
+  const s = source('ui/setup.js');
+  for (const removing of [false, true]) {
+    const nodes = { desk: {}, no: {}, desktop: {}, go: { focus() {} } };
+    await runInNewContext(s.slice(s.indexOf('let step'), s.indexOf("$('go').addEventListener")) + '\ngo();', {
+      $: id => nodes[id] ??= { append() {} }, say() {}, info: { dir: 'Example', mode: removing ? 'uninstall' : 'install' },
+      removing, document: { createElement() {} }, call: async () => { throw Error('disk'); }, bloom() {},
+    });
+    assert.equal(nodes[removing ? 'no' : 'desk'].hidden, false);
+  }
+});
