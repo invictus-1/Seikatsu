@@ -8,7 +8,7 @@
   --m1: #fff3c4; --m2: #efc562; --m3: #c08a30; --m4: #f7d988; --m5: #c08a30; --on-gold: #ffe9a8; --sweep: #fffbe6aa;
   --petal: #3b0d72; --petal-line: #c9973a; --have-line: #3b0d72; --lit: #fff; --up1: #f0569f; --up2: #b01560; --up-line: #ffd9ea; --heart: #fffdf8; --heart-text: #c9973a;
   --radius: 2px;
-  --tile-shadow: none; --empty: #cbbadd; --empty-line: transparent; --shine: #fff;
+  --tile-shadow: none; --empty: #816399; --empty-line: transparent; --shine: #fff;
   --panel: #ffffffb8; --field: #ffffffd9; --float: #fffdfff7; --sheet: url(royal/marble.svg) center / cover; --veil: #12042a99;
   --lid: linear-gradient(90deg, #ffffff0a, transparent 30% 70%, #0003), linear-gradient(180deg, #4a1590, #2c0a5c 45%, #1c0638); --lid-in: #9a4be088;
   --shippo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' fill='none' stroke='%23c983ff' stroke-opacity='.085'%3E%3Ccircle r='22'/%3E%3Ccircle cx='44' r='22'/%3E%3Ccircle cy='44' r='22'/%3E%3Ccircle cx='44' cy='44' r='22'/%3E%3Ccircle cx='22' cy='22' r='22'/%3E%3C/svg%3E");
@@ -102,6 +102,12 @@
 
 /* The setup window is one framed slab */
 [data-theme="royal"] body > .slab .vines { right: 62px; }
+[data-theme="royal"] #box .kanji { background: none; color: #5a1b94; }
+[data-theme="royal"] #box #crest { width: min(94%, 300px); }
+[data-theme="royal"] body > .slab .mist:nth-of-type(3) { display: none; }
+[data-theme="royal"] #seek, [data-theme="royal"] .quiet { border-color: #836499; }
+[data-theme="royal"] #seek:focus { border-color: var(--gold); }
+[data-theme="royal"] #grid .tile:not(.have) .icon { opacity: 1; filter: saturate(.85); }
 [data-theme="royal"] body:has(#box)::after { content: none; }
 [data-theme="royal"] body:has(#box) .bar { --soft: #5d4a77; --ink: #2b1645; --gold: #6420ad; --gold-hi: #3b0d72; }
 
