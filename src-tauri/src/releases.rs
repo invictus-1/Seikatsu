@@ -57,6 +57,12 @@ fn numbers(v: &str) -> Vec<u64> {
     n
 }
 
+/// Only compare stable release numbers at the point where we decide to install.
+pub fn stable(v: &str) -> bool {
+    let parts = v.split('.');
+    parts.clone().count() == 3 && parts.into_iter().all(|p| p.parse::<u32>().is_ok_and(|n| n.to_string() == p))
+}
+
 pub fn newer(a: &str, b: &str) -> bool {
     numbers(a) > numbers(b)
 }
@@ -98,7 +104,11 @@ pub fn latest(app: &App) -> Result<Release, Fault> {
 
 fn parse(app: &App, repo: &str, json: &serde_json::Value) -> Result<Release, Fault> {
     let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
-    let version = text(&json["tag_name"]).trim_start_matches('v').to_string();
+    let tag = text(&json["tag_name"]);
+    let version = tag.strip_prefix('v').unwrap_or(&tag).to_string();
+    if !stable(&version) {
+        return Err(refused("The release has an unexpected version number."));
+    }
     if newer(app.least, &version) {
         return Err(refused(format!("GitHub offers {version}, which is too old to be safe.")));
     }
@@ -199,7 +209,7 @@ pub fn verify(app: &App, r: &Release, data: &[u8], sig: Option<&[u8]>) -> Result
     }
     let bad = || refused("The signature check failed, so nothing was run.");
     match app.signed {
-        Signed::No => Ok(()),
+        Signed::No => Err(refused("This app has no signature check, so nothing was run.")),
         Signed::Minisign(key) => {
             let text = |b64: &[u8]| String::from_utf8(base64::engine::general_purpose::STANDARD.decode(b64.trim_ascii()).ok()?).ok();
             let sig = sig.and_then(text).and_then(|s| minisign_verify::Signature::decode(&s).ok()).ok_or_else(bad)?;
@@ -239,6 +249,20 @@ pub fn right_version(app: &App, r: &Release, file: &Path) -> Result<(), Fault> {
 mod tests {
     use super::*;
     use crate::catalog::{find, APPS};
+
+    #[test]
+    fn stable_releases_need_three_numbers_and_a_signature_policy() {
+        assert!(stable("1.10.0"));
+        for s in ["v1.2.3", "1.2", "1.02.3", "1.2.3-rc", "1.2.3.4", "1.2.+3", "1.2.99999999999999999"] {
+            assert!(!stable(s), "{s}");
+        }
+        for app in APPS.iter().chain([&crate::catalog::HUB]) {
+            assert!(!matches!(app.signed, Signed::No) && stable(app.least), "{}", app.id);
+        }
+        let unsigned = App { signed: Signed::No, ..crate::catalog::HUB };
+        let r = Release { sha256: format!("{:x}", Sha256::digest(b"sample")), ..Default::default() };
+        assert!(verify(&unsigned, &r, b"sample", None).is_err());
+    }
 
     #[test]
     fn versions() {

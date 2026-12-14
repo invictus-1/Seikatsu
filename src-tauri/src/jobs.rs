@@ -134,6 +134,12 @@ fn hold(r: &Ready) -> Result<std::fs::File, Fault> {
 
 /// GitHub may offer something else by now than it did when the page was drawn.
 fn not_older(r: &Ready, before: Option<&installed::Found>) -> Result<(), Fault> {
+    let candidate = &r.release.version;
+    let unknown = before.is_some_and(|b| !b.version.as_deref().is_some_and(releases::stable));
+    let self_update = r.app.id == catalog::HUB.id;
+    if unknown || !releases::stable(candidate) || (self_update && !releases::newer(candidate, env!("CARGO_PKG_VERSION"))) {
+        return Err(Fault::new(Problem::Refused, Detail::None, "Couldn't confirm a safe version to install, so nothing was run."));
+    }
     match before.and_then(|b| b.version.as_deref()) {
         Some(v) if releases::newer(v, &r.release.version) => {
             Err(Fault::new(Problem::Refused, Detail::None, "GitHub offers an older version than the one you have, so nothing was run."))
@@ -201,6 +207,27 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
         return Err(Fault::new(Problem::SetupEnd, Detail::None, "The setup couldn't finish. Try again, or get it from the app's GitHub page."));
     }
     Ok("skipped")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_registration_does_not_allow_a_hub_downgrade() {
+        let mut r = Ready { app: &catalog::HUB, release: Default::default(), sig: None, file: PathBuf::new(), stop: Default::default() };
+        r.release.version = "0.4.2".into();
+        assert!(not_older(&r, None).is_err());
+        r.release.version = "999.0.0".into();
+        assert!(not_older(&r, None).is_ok());
+        r.app = catalog::find("zakki").unwrap();
+        let mut before = installed::Found { version: None, exe: PathBuf::new(), uninstall: None };
+        assert!(not_older(&r, Some(&before)).is_err());
+        before.version = Some("1000.0.0".into());
+        assert!(not_older(&r, Some(&before)).is_err());
+        before.version = Some("1.10.1".into());
+        assert!(not_older(&r, Some(&before)).is_ok());
+    }
 }
 
 pub fn start(h: AppHandle, ids: Vec<String>) {
