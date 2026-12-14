@@ -131,8 +131,10 @@ pub fn left_over(name: &str) -> bool {
 }
 
 /// Every folder on the way to `file` is a real one, not a link to somewhere else.
-fn no_links(file: &Path) -> bool {
-    file.ancestors().skip(1).all(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()))
+pub fn no_links(file: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const REPARSE_POINT: u32 = 0x400;
+    file.ancestors().skip(1).all(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir() && m.file_attributes() & REPARSE_POINT == 0))
 }
 
 /// Removes the list of problems from Seikatsu's data folder: its own three files and the folder, never whatever else
@@ -142,7 +144,7 @@ fn forget_problems(data: &Path, admin: bool) -> bool {
     const FILES: [&str; 3] = ["problems.txt", "problems.tmp", "open.txt"];
     let dir = data.join("Problems");
     let gone = || FILES.iter().all(|f| std::fs::symlink_metadata(dir.join(f)).is_err());
-    if admin && !no_links(&dir.join(FILES[0])) {
+    if (admin && !no_links(&dir.join(FILES[0]))) || std::fs::symlink_metadata(&dir).is_ok_and(|m| !m.is_dir()) {
         return gone();
     }
     // Another program may be reading one of them, so this is tried for a moment.
@@ -282,6 +284,8 @@ mod tests {
             link(&data.join(f), &other.join(f));
         }
         assert!(forget(&data, true).contains("problems.txt"));
+        assert!(!forget_problems(&data, false));
+        assert!(other.join("Problems/problems.txt").exists());
         for f in ["Problems/problems.txt", "webview/x", "downloads/x"] {
             assert!(other.join(f).exists(), "{f}");
         }
