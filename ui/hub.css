@@ -31,6 +31,11 @@ main { position: relative; z-index: 1; display: grid; grid-template-columns: min
 
 /* One app, in place of the crest */
 #detail .row .gold { flex: 1 0 100%; }
+#detail .download::before {
+  content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 9px; vertical-align: -4px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4' stroke='black' stroke-width='2' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 #detail .row .quiet { flex: 1; }
 #detail { gap: 14px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-lo) transparent; padding-right: 6px; }
 #detail .back { align-self: flex-start; color: var(--soft); height: 32px; }

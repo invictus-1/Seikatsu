@@ -47,7 +47,7 @@ function state(a) {
     case 'ready': return 'Next';
     case 'installing': return a.here ? 'Updating' : 'Installing';
     case 'open': return 'Close it first';
-    case 'yours': return 'Your click';
+    case 'yours': return 'Setup ready';
     case 'failed': return 'Failed';
   }
   if (a.update) return 'Update';
@@ -62,6 +62,8 @@ function paintTile(a) {
   t.classList.toggle('have', a.here && !working(a.id));
   t.classList.toggle('update', a.update);
   t.classList.toggle('picked', picked.has(a.id));
+  if (!a.here && !j) t.setAttribute('aria-pressed', String(picked.has(a.id)));
+  else t.removeAttribute('aria-pressed');
   t.classList.toggle('shown', shown === a.id);
   t.classList.toggle('working', working(a.id));
   t.classList.toggle('installing', j?.phase === 'installing');
@@ -135,12 +137,15 @@ function paintSuite() {
     const size = view.apps.filter((a) => picked.has(a.id)).reduce((n, a) => n + a.size, 0);
     head = `${plural(picked.size, 'app')} selected`;
     const hand = view.apps.filter((a) => a.hand && picked.has(a.id)).map((a) => a.name);
-    sub = `${mb(size)} to download. ` + (hand.length < picked.size ? 'Their setups open one by one.' : '') + (hand.length ? ` You start ${hand.join(', ').replace(/, ([^,]*)$/, ' and $1')} yourself.` : '');
-    act.textContent = `Install ${plural(picked.size, 'app')}`;
+    sub = size ? `${mb(size)} of setups.` : 'Size pending.';
+    if (picked.has('kanade')) sub += ' Pianos add about 1.5 GB.';
+    sub += hand.length ? ` You start ${hand.join(', ').replace(/, ([^,]*)$/, ' and $1')} yourself.` : ' Setups open one by one.';
+    act.textContent = hand.length === picked.size ? `Download ${plural(hand.length, 'setup')}` : `${hand.length ? 'Get' : 'Install'} ${plural(picked.size, 'app')}`;
   } else if (up.length) {
     head = `${plural(up.length, 'update')} ready`;
-    sub = up.map((a) => a.name).join(', ');
-    act.textContent = up.length === 1 ? `Update ${up[0].name}` : 'Update all';
+    sub = up.map((a) => a.hand ? `${a.name} (manual setup)` : a.name).join(' · ');
+    const hand = up.filter((a) => a.hand);
+    act.textContent = hand.length === up.length ? 'Download updates' : up.length === 1 ? `Update ${up[0].name}` : 'Update all';
   } else if (yours().length) {
     const list = yours();
     head = `${plural(list.length, 'setup')} for you`;
@@ -184,6 +189,7 @@ function paintDetail() {
   if (working(a.id)) row.append(...(j.phase === 'installing' ? [] : [btn('quiet', 'Cancel', 'cancel')]));
   else if (j?.phase === 'open') row.append(btn('gold', `Close ${a.name} and update`, 'close'));
   else if (j?.phase === 'yours') row.append(btn('gold', 'Show the setup', 'yours'));
+  else if (a.hand && (!a.here || a.update)) row.append(btn('gold download', 'Download setup', 'get'));
   else if (a.update) row.append(btn('gold', `Update to ${a.latest}`, 'get'));
   else if (!a.here) row.append(btn('gold', 'Install', 'get'));
   if (a.here) row.append(btn(a.update || j?.phase === 'open' ? 'quiet' : 'gold', 'Open', 'open'), btn('quiet', 'Settings', 'settings'));
@@ -192,7 +198,11 @@ function paintDetail() {
   box.replaceChildren(btn('back', '← All apps', 'back'), big, title, make('p', 'about', a.about));
   if (j?.phase === 'failed') box.append(make('p', 'warn', j.error));
   else if (j?.phase === 'open') box.append(make('p', 'warn', `${a.name} is open, so it wasn't updated. Anything unsaved will still be asked about.`));
-  else if (j?.phase === 'yours') box.append(make('p', 'warn', `The setup is checked and ready. Double-click it in the folder. Antivirus programs are touchy about ${a.name}, so Seikatsu doesn't start it for you.`));
+  else if (j?.phase === 'yours') box.append(make('p', 'warn', `Open the ${a.name} setup yourself. Seikatsu checked it at download. If Windows or antivirus warns you, stop.`));
+  else if (a.hand && !working(a.id) && (!a.here || a.update)) {
+    const admin = ['saihai', 'shimatsu'].includes(a.id) ? ' Windows will ask for administrator approval.' : '';
+    box.append(make('p', 'warn', `You open this setup yourself because antivirus software may block automatic installs.${admin}`));
+  }
   else if (!a.here && a.note) box.append(make('p', 'warn', a.note));
   box.append(row);
   const facts = [a.here && a.installed && `Version ${a.installed}`, !a.here && a.latest && `Version ${a.latest}`, !a.here && mb(a.size), working(a.id) && state(a)].filter(Boolean);
@@ -340,7 +350,8 @@ $('grid').addEventListener('click', (e) => {
   if (!a.here && !jobs.has(id)) {
     const add = !picked.has(id);
     if (add) picked.add(id); else picked.delete(id);
-    if (add && a.note) toast(`${a.name}: ${a.note}`);
+    if (add && a.hand) toast(`You open the ${a.name} setup yourself. Antivirus software may block automatic installs.` + (['saihai', 'shimatsu'].includes(id) ? ' Windows will ask for administrator approval.' : ''));
+    else if (add && a.note) toast(`${a.name}: ${a.note}`);
     if (add) gold.burst(e.target.closest('.tile').querySelector('.kanji'));
     return show(null);
   }
