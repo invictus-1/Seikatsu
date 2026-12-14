@@ -7,7 +7,13 @@ main { position: relative; z-index: 1; display: grid; grid-template-columns: min
 #crest:hover { transform: scale(1.025); }
 #crest:active { transform: scale(.985); }
 #suite h1 { font-size: 30px; }
-#subline { color: var(--soft); max-width: 30ch; min-height: 42px; }
+#subline { color: var(--soft); max-width: 30ch; min-height: 42px; flex: none; overflow-wrap: anywhere; }
+#suite { overflow-y: auto; justify-content: safe center; scrollbar-width: thin; }
+#suite > * { flex-shrink: 0; }
+#suite #crest { flex-shrink: 1; min-height: 132px; }
+#suite #crest .crest { max-height: 100%; }
+#found { overflow-wrap: anywhere; overflow-y: auto; }
+#found .note { grid-template-columns: minmax(0, 1fr); }
 #main-act { min-width: 216px; height: 48px; font-size: 16px; }
 #suite .quiet { border-color: transparent; background: none; height: 34px; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
@@ -110,7 +116,7 @@ dialog h2 { font-size: 24px; margin-bottom: 12px; }
 .swatch:hover { transform: translateY(-2px); }
 .swatch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .swatch:has(:checked) { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
-.swatch:has(:focus-visible) { outline: 2px solid var(--now); outline-offset: 3px; }
+.swatch:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: -5px; }
 .swatch .crest { width: 68px; height: 68px; }
 .swatch span { font-size: 13px; font-weight: 500; line-height: 1.2; }
 .swatch .name-ja { position: absolute; left: 7px; top: 7px; writing-mode: vertical-rl; font: 800 12px/1 Mincho, serif; color: var(--gold); }
@@ -135,3 +141,9 @@ dialog .row { justify-content: flex-end; }
 
 @media (min-width: 1500px) { #grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile .kanji { font-size: clamp(38px, 9.1vh, 84px); } }
 @media (max-height: 700px) { dialog { padding: 18px 26px; } dialog .small { margin: 8px 0 12px; } #detail .big { font-size: 76px; } }
+
+/* Put the status beside the name when two columns would cut the description short. */
+@media (max-width: 1160px) {
+  :root:not([data-theme="royal"]) .tile .english { grid-column: 1 / -1; }
+  :root:not([data-theme="royal"]) .tile .state { grid-row: 1; align-self: baseline; }
+}

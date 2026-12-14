@@ -37,6 +37,13 @@
 @media (max-height: 740px) { [data-theme="royal"] #suite { padding-top: 34px; } [data-theme="royal"] #crest { width: min(100%, 33vh); } }
 [data-theme="royal"] #suite .gold { flex-shrink: 0; }
 [data-theme="royal"] #subline { font: 15px/1.4 var(--book); }
+[data-theme="royal"] #side:has(#suite[hidden]) .scenery { display: none; }
+[data-theme="royal"] #grid .tile:focus-visible { outline: 2px solid #ffe9a8; outline-offset: 1px; }
+@media (max-height: 740px) {
+  [data-theme="royal"] #suite { gap: 7px; padding-top: 16px; }
+  [data-theme="royal"] #suite h1 { font-size: 24px; }
+  [data-theme="royal"] #suite #crest { margin-bottom: 4px; width: min(100%, 31vh); }
+}
 [data-theme="royal"] #detail .big { font-size: 0; width: 132px; height: 132px; background: #1c0638; -webkit-mask: var(--brush) center / contain no-repeat; mask: var(--brush) center / contain no-repeat; margin-left: -6px; }
 [data-theme="royal"] #detail .english { font: italic 18px/1.3 var(--book); color: #7d2fc4; }
 [data-theme="royal"] #detail summary { color: #6420ad; }
