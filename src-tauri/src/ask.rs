@@ -80,7 +80,7 @@ pub fn open_note(hub: State<Hub>, path: Option<String>, line: u32, locked: bool,
     let mut run = Command::new(zakki(&hub)?);
     match path.as_deref().map(Path::new) {
         // A whole path can never be read as one of Zakki's orders.
-        Some(p) if p.is_absolute() && p.is_file() => {
+        Some(p) if installed::drive_path(p) && p.is_file() => {
             run.arg(p);
             if !locked {
                 run.arg(format!("-n{line}"));

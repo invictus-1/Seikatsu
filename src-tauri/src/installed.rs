@@ -38,6 +38,19 @@ pub fn split_command(cmd: &str) -> Option<(PathBuf, String)> {
     Some((cmd[..end].into(), cmd[end..].trim().into()))
 }
 
+/// Check the spelling before even asking Windows if the file exists.
+pub fn drive_path(p: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let mut parts = p.components();
+    matches!(parts.next(), Some(Component::Prefix(root)) if matches!(root.kind(), Prefix::Disk(_)))
+        && matches!(parts.next(), Some(Component::RootDir))
+        && parts.all(|c| matches!(c, Component::Normal(s) if !s.to_string_lossy().contains(':')))
+}
+
+fn app_path(p: &Path, app: &App) -> bool {
+    drive_path(p) && p.file_name().is_some_and(|s| s.eq_ignore_ascii_case(std::ffi::OsStr::new(app.exe)))
+}
+
 pub fn find(app: &App, extra: Option<&str>) -> Option<Found> {
     let entry = entry(app);
     let value = |name: &str| entry.as_ref().and_then(|e| e.get_value::<String, _>(name).ok()).filter(|v| !v.trim().is_empty());
@@ -48,7 +61,7 @@ pub fn find(app: &App, extra: Option<&str>) -> Option<Found> {
     let base = std::env::var_os(if app.admin { "ProgramFiles" } else { "LOCALAPPDATA" }).map(PathBuf::from).unwrap_or_default();
     places.extend(app.dirs.iter().map(|d| base.join(d).join(app.exe)));
     places.extend(extra.map(PathBuf::from));
-    let exe = places.into_iter().find(|p| p.is_absolute() && p.is_file())?;
+    let exe = places.into_iter().find(|p| app_path(p, app) && p.is_file())?;
     // The exe knows best: an app that replaced itself may have left an old number in the registry.
     let version = file_version(&exe)
         .or_else(|| std::fs::read_to_string(exe.with_file_name(".doga-install")).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()))
@@ -132,6 +145,17 @@ pub fn ask_to_close(ids: &[u32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drive_paths_only() {
+        let app = crate::catalog::find("kura").unwrap();
+        assert!(app_path(Path::new(r"C:\花\🌿\KURA.exe"), app));
+        assert!(!app_path(Path::new(r"C:\花\another.exe"), app));
+        for s in [r"\\example.invalid\share\kura.exe", "//example.invalid/share/kura.exe", r"\??\UNC\example.invalid\share",
+                  r"\\?\UNC\example.invalid\share", "file://example.invalid/x", "%5C%5Cexample.invalid", "C:note", r"C:\x:stream", r"C:\a\..\b"] {
+            assert!(!drive_path(Path::new(s)), "{s}");
+        }
+    }
 
     #[test]
     fn commands_split() {
