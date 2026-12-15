@@ -341,7 +341,7 @@ fn remove(hub: State<Hub>, id: String) -> Result<bool, String> {
         return Err("Open Installed apps in Windows Settings to remove an app.".into());
     }
     match removal(&found)? {
-        Removal::Run(exe, args) => {
+        Removal::Run(exe, args) if local_program(&found.exe, &exe) => {
             use std::os::windows::process::CommandExt;
             trouble::quietly(|| Command::new(exe).raw_arg(args).spawn()).and_then(|mut u| u.wait()).map(|_| true).map_err(|e| {
                 // No number: what Windows says can depend on the app.
@@ -349,8 +349,23 @@ fn remove(hub: State<Hub>, id: String) -> Result<bool, String> {
                 format!("Couldn't open {}'s uninstaller. {e}", app.name)
             })
         }
-        Removal::Windows => shell_open("ms-settings:appsfeatures".as_ref()).then_some(false).ok_or_else(|| "Open the Apps list in Windows Settings.".into()),
+        Removal::Run(..) | Removal::Windows => shell_open("ms-settings:appsfeatures".as_ref()).then_some(false).ok_or_else(|| "Open the Apps list in Windows Settings.".into()),
     }
+}
+
+// After the lexical folder check, refuse missing files, links and redirects within
+// the detected install. A profile junction above that folder is still allowed.
+fn local_program(app: &std::path::Path, exe: &std::path::Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    let (Some(home), Some(name)) = (app.parent(), exe.file_name()) else { return false };
+    if !exe.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe")) || name.to_string_lossy().contains(['/', '\\', ':']) {
+        return false;
+    }
+    // Use the spelling of the command to handle different drive and folder case.
+    let depth = home.components().count();
+    let root: PathBuf = exe.components().take(depth).collect();
+    crate::setup::real_below(&root, exe)
+        && std::fs::symlink_metadata(exe).is_ok_and(|m| m.is_file() && m.file_attributes() & 0x400 == 0)
 }
 
 #[derive(Debug, PartialEq)]
@@ -622,6 +637,16 @@ mod tests {
         }
         // No entry at all.
         assert!(removal(&found(None)).is_err());
+    }
+
+    #[test]
+    fn round_two_removal_needs_a_real_program() {
+        let exe = std::env::current_exe().unwrap();
+        let base = exe.parent().unwrap();
+        assert!(local_program(&base.join("sample.exe"), &exe));
+        assert!(!local_program(&exe, &base.join("missing-uninstaller.exe")));
+        assert!(!local_program(&exe, &base.join("readme.txt")));
+        assert!(!local_program(&exe, &base.join("missing/remove.exe")));
     }
 
     #[test]
