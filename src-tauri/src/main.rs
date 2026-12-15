@@ -86,7 +86,10 @@ impl Known {
     /// Whether to ask GitHub now: after the hour, or a minute after the last click. After an incomplete check, a few
     /// minutes either way; a click then is told so.
     fn due(&self, now: u64, force: bool) -> Result<bool, String> {
-        if force && self.failed != 0 && now.abs_diff(self.failed) < RETRY {
+        // On restart the in-memory failure time is gone. An incomplete answer
+        // is saved 55 minutes back, leaving five minutes on the normal clock.
+        let waiting = !self.complete && self.asked != 0 && (FRESH - RETRY..FRESH).contains(&now.saturating_sub(self.asked));
+        if force && (waiting || (self.failed != 0 && now.abs_diff(self.failed) < RETRY)) {
             return Err("Some apps couldn't be checked just now. Try again in a few minutes.".into());
         }
         Ok(now.abs_diff(self.asked) >= if force { JUST_ASKED } else { FRESH })
@@ -606,6 +609,9 @@ mod tests {
         assert!(!saved.complete && saved.failed == 0);
         assert_eq!(saved.due(t + RETRY - 1, false), Ok(false));
         assert_eq!(saved.due(t + RETRY, false), Ok(true));
+        assert!(saved.due(t + 60, true).is_err());
+        assert!(saved.due(t + RETRY - 1, true).is_err());
+        assert_eq!(saved.due(t + RETRY, true), Ok(true));
         // A file from 0.7.0 has no `complete`: not promised.
         let old: Known = serde_json::from_str(r#"{"asked":1,"releases":{}}"#).unwrap();
         assert!(!old.complete);
