@@ -307,20 +307,44 @@ fn close_app(hub: State<Hub>, id: String) -> Result<bool, String> {
 }
 
 #[tauri::command(async)]
-fn remove(hub: State<Hub>, id: String) -> Result<(), String> {
-    // A registration can be stale or belong to something else. Never run its command.
-    let (_, found) = get(&hub, &id)?;
+/// Says whether the app's own uninstaller ran (true) or Windows' app list was opened instead (false).
+fn remove(hub: State<Hub>, id: String) -> Result<bool, String> {
+    let (app, found) = get(&hub, &id)?;
     if trouble::raised() {
         return Err("Open Installed apps in Windows Settings to remove an app.".into());
     }
-    shell_open(removal_target(&found)?.as_ref()).then_some(()).ok_or_else(|| "Open the Apps list in Windows Settings.".into())
+    match removal(&found)? {
+        Removal::Run(exe, args) => {
+            use std::os::windows::process::CommandExt;
+            trouble::quietly(|| Command::new(exe).raw_arg(args).spawn()).and_then(|mut u| u.wait()).map(|_| true).map_err(|e| {
+                // No number: what Windows says can depend on the app.
+                trouble::note(Problem::Uninstaller, problems::Detail::None);
+                format!("Couldn't open {}'s uninstaller. {e}", app.name)
+            })
+        }
+        Removal::Windows => shell_open("ms-settings:appsfeatures".as_ref()).then_some(false).ok_or_else(|| "Open the Apps list in Windows Settings.".into()),
+    }
 }
 
-fn removal_target(found: &installed::Found) -> Result<&'static str, String> {
-    if found.uninstall.is_none() {
-        return Err("Windows no longer lists a removal option for this app.".into());
-    }
-    Ok("ms-settings:appsfeatures")
+#[derive(Debug, PartialEq)]
+enum Removal {
+    /// The app's own uninstaller, with its arguments.
+    Run(PathBuf, String),
+    /// Windows' list of installed apps, where the person checks the name themself.
+    Windows,
+}
+
+/// Windows' entry for an app can be stale or point at another program. Its uninstaller only runs when it sits in the
+/// folder of the app that was found, or below it; otherwise Windows' app list opens.
+fn removal(found: &installed::Found) -> Result<Removal, String> {
+    let cmd = found.uninstall.as_deref().ok_or("Windows has no uninstaller for this app.")?;
+    let Some((exe, args)) = installed::split_command(cmd) else { return Ok(Removal::Windows) };
+    let Some(home) = found.exe.parent() else { return Ok(Removal::Windows) };
+    // Both full drive paths, no `..`, no shares, no streams: then folder by folder, case ignored.
+    let parts = |p: &std::path::Path| p.components().map(|c| c.as_os_str().to_string_lossy().to_lowercase()).collect::<Vec<_>>();
+    let (home_parts, exe_parts) = (parts(home), parts(&exe));
+    let inside = installed::drive_path(home) && installed::drive_path(&exe) && exe_parts.len() > home_parts.len() && exe_parts.starts_with(&home_parts);
+    Ok(if inside { Removal::Run(exe, args) } else { Removal::Windows })
 }
 
 /// Opens a page or a folder the way a double-click does.
@@ -512,19 +536,28 @@ fn main() {
 mod tests {
     use super::*;
 
+    /// Made-up paths only: nothing is looked up, started or opened.
     #[test]
-    fn a_different_programs_registration_never_selects_the_removal_target() {
-        let mut found = installed::Found {
+    fn only_an_uninstaller_in_the_apps_own_folder_runs() {
+        let found = |uninstall: Option<&str>| installed::Found {
             exe: PathBuf::from(r"C:\Sample\PaperGarden\garden.exe"),
             version: Some("1.2.3".into()),
-            uninstall: Some(r#""C:\Sample\BlueMoon\remove.exe" /sample"#.into()),
+            uninstall: uninstall.map(Into::into),
         };
-        // Only compare strings. No registry, file access, process or Windows Settings.
-        assert_eq!(removal_target(&found).unwrap(), "ms-settings:appsfeatures");
-        found.uninstall = Some("sample text".into());
-        assert_eq!(removal_target(&found).unwrap(), "ms-settings:appsfeatures");
-        found.uninstall = None;
-        assert!(removal_target(&found).is_err());
+        let run = |exe: &str, args: &str| Ok(Removal::Run(exe.into(), args.into()));
+        // Same folder, quoted or not, any case.
+        assert_eq!(removal(&found(Some(r#""C:\Sample\PaperGarden\unins000.exe" /x"#))), run(r"C:\Sample\PaperGarden\unins000.exe", "/x"));
+        assert_eq!(removal(&found(Some(r"c:\sample\papergarden\Uninstall.exe"))), run(r"c:\sample\papergarden\Uninstall.exe", ""));
+        // A folder below it.
+        assert_eq!(removal(&found(Some(r#""C:\Sample\PaperGarden\tools\remove.exe" --quiet"#))), run(r"C:\Sample\PaperGarden\tools\remove.exe", "--quiet"));
+        // Another program's folder, or a name that only starts the same.
+        for other in [r#""C:\Sample\BlueMoon\remove.exe" /sample"#, r"C:\Sample\PaperGardenX\remove.exe", r"C:\Sample\remove.exe",
+                      r"..\..\Other\x.exe", r"C:\Sample\PaperGarden\..\BlueMoon\x.exe", r"\\example.invalid\share\PaperGarden\x.exe",
+                      r"C:\Sample\PaperGarden", "sample text"] {
+            assert_eq!(removal(&found(Some(other))), Ok(Removal::Windows), "{other}");
+        }
+        // No entry at all.
+        assert!(removal(&found(None)).is_err());
     }
 
     #[test]

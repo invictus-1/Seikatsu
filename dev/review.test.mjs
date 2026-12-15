@@ -7,14 +7,6 @@ const source = (path) => readFileSync(new URL('../' + path, import.meta.url), 'u
 const main = source('src-tauri/src/main.rs');
 const app = source('ui/app.js');
 
-test('the removal action only directs people to the Windows app list', () => {
-  const remove = main.slice(main.indexOf('fn remove('), main.indexOf('/// Opens a page'));
-  assert.ok(remove.includes('"ms-settings:appsfeatures"'));
-  assert.ok(!/raw_arg|Command::new|split_command/.test(remove));
-  assert.ok(remove.includes('shell_open(removal_target(&found)?'));
-  assert.ok(!main.includes('.raw_arg('));
-});
-
 test('an elevated start stops before WebView, cleanup, settings and app discovery', () => {
   const startup = main.slice(main.indexOf('fn main()'), main.indexOf('if !webview2::ensure'));
   assert.match(startup, /if trouble::raised\(\) \{[^}]*return;/);

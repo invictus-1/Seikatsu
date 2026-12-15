@@ -194,7 +194,7 @@ function paintDetail() {
   else if (!a.here) row.append(btn('gold', 'Install', 'get'));
   if (a.here) row.append(btn(a.update || j?.phase === 'open' ? 'quiet' : 'gold', 'Open', 'open'), btn('quiet', 'Settings', 'settings'));
   if (a.repo) links.append(btn('', 'GitHub page', 'page'));
-  if (a.here && a.removable && !working(a.id)) links.append(btn('', 'Remove in Windows…', 'remove'));
+  if (a.here && a.removable && !working(a.id)) links.append(btn('', 'Uninstall', 'remove'));
   box.replaceChildren(btn('back', '← All apps', 'back'), big, title, make('p', 'about', a.about));
   if (j?.phase === 'failed') box.append(make('p', 'warn', j.error));
   else if (j?.phase === 'open') box.append(make('p', 'warn', `${a.name} is open, so it wasn't updated. Anything unsaved will still be asked about.`));
@@ -395,8 +395,10 @@ $('detail').addEventListener('click', async (e) => {
     if (!a.settings) toast(`Opening ${a.name}. Its settings are inside.`);
   }
   if (act === 'remove') {
-    toast(`Find ${a.name} in Windows Settings and check the name before choosing Uninstall.`);
-    await attempt(call('remove', { id }));
+    // The app's own uninstaller runs; Windows' list opens only when Seikatsu can't vouch for it.
+    const ran = await attempt(call('remove', { id }));
+    if (ran === false) toast(`Find ${a.name} in Windows Settings and check the name before choosing Uninstall.`);
+    else await refresh();
   }
   if (act === 'close') {
     e.target.disabled = true;
