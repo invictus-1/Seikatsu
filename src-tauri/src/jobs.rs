@@ -9,9 +9,9 @@ use crate::problems::Detail;
 use crate::trouble::{quietly, Fault};
 use crate::{installed, releases, Hub};
 use serde::Serialize;
-use std::fs::OpenOptions;
+use crate::webview2::publisher;
 use std::io::Read;
-use std::os::windows::fs::OpenOptionsExt;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -159,12 +159,15 @@ fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Read
 }
 
 /// Holds the file so nothing can swap it, and checks what is really on disk.
-fn hold(r: &Ready) -> Result<std::fs::File, Fault> {
-    const FILE_SHARE_READ: u32 = 1;
-    let mut held = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(&r.file).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't open the download. {e}")))?;
-    let data = read_setup(&mut held, r.release.size)?;
+fn hold(r: &Ready) -> Result<publisher::Checked, Fault> {
+    let changed = || Fault::new(Problem::Disk, Detail::None, "Couldn't keep the download safe. Try again.");
+    if !crate::setup::real_below(&crate::data_dir(), &r.file) {
+        return Err(changed());
+    }
+    let held = publisher::lock(&r.file).ok_or_else(changed)?;
+    let data = read_setup(&held.file, r.release.size)?;
     releases::verify(r.app, &r.release, &data, r.sig.as_deref())?;
-    releases::right_version(r.app, &r.release, &r.file)?;
+    releases::right_version(r.app, &r.release, &held.path)?;
     if r.stop.load(Ordering::Relaxed) {
         return Err(releases::CANCELLED.into());
     }
@@ -227,9 +230,9 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     if before.as_ref().is_some_and(|b| !r.app.closes_itself && !installed::running(&b.exe).is_empty()) {
         return Ok("open");
     }
-    let _held = hold(r)?;
+    let held = hold(r)?;
     tell(h, r.app.id, "installing", 1.0, None);
-    let mut setup = Command::new(&r.file);
+    let mut setup = Command::new(&held.path);
     if before.is_some() {
         setup.args(r.app.update);
     }
@@ -260,6 +263,17 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn round_two_setup_lock_uses_the_same_path_and_bytes() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let held = publisher::lock(&path).unwrap();
+        assert_eq!(held.path, path.canonicalize().unwrap());
+        let expected = std::fs::read(&path).unwrap();
+        assert_eq!(read_setup(&held.file, expected.len() as u64).unwrap(), expected);
+        assert!(std::fs::OpenOptions::new().write(true).open(&held.path).is_err());
+        assert!(publisher::lock(path.parent().unwrap()).is_none());
+    }
 
     #[test]
     fn a_changed_download_is_bounded_and_refused() {

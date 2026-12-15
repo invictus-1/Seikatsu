@@ -84,7 +84,7 @@ pub fn ensure(title: &str, quiet: bool) -> bool {
 }
 
 // Verify the signer of the open file, not a second copy or the timestamp authority.
-mod publisher {
+pub(crate) mod publisher {
     use std::fs::{File, OpenOptions};
     use std::os::windows::{ffi::OsStrExt, fs::{MetadataExt, OpenOptionsExt}, io::AsRawHandle};
     use std::path::{Path, PathBuf};
@@ -147,13 +147,13 @@ mod publisher {
 
     // Hold the actual directory and file through process creation. Do not follow a link
     // substituted for either one. No writes or replacement while the file is trusted.
-    pub(super) struct Checked {
-        pub(super) path: PathBuf,
-        _file: File,
+    pub(crate) struct Checked {
+        pub(crate) path: PathBuf,
+        pub(crate) file: File,
         _dir: File,
     }
 
-    fn lock(path: &Path) -> Option<Checked> {
+    pub(crate) fn lock(path: &Path) -> Option<Checked> {
         const OPEN_REPARSE_POINT: u32 = 0x00200000;
         const BACKUP_SEMANTICS: u32 = 0x02000000;
         const REPARSE_POINT: u32 = 0x400;
@@ -167,11 +167,11 @@ mod publisher {
             .custom_flags(OPEN_REPARSE_POINT).open(&path).ok()?;
         let md = file.metadata().ok()?;
         if !md.is_file() || md.file_attributes() & REPARSE_POINT != 0 { return None; }
-        Some(Checked { path, _file: file, _dir: dir })
+        Some(Checked { path, file, _dir: dir })
     }
 
     pub(super) fn check(path: &Path) -> Option<Checked> {
-        lock(path).filter(|held| trusted(&held.path, &held._file))
+        lock(path).filter(|held| trusted(&held.path, &held.file))
     }
 
     #[cfg(test)]
