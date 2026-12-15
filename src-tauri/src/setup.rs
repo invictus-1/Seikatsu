@@ -150,16 +150,26 @@ pub fn real_below(base: &Path, file: &Path) -> bool {
             .all(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir() && m.file_attributes() & REPARSE_POINT == 0))
 }
 
+// Only trust real application directories. A moved profile above our own directory
+// is fine for an ordinary user. Never follow a redirect at the app boundary.
+fn owned_folder(dir: &Path, admin: bool) -> bool {
+    let check = dir.join("entry");
+    if admin { no_links(&check) } else { real_below(dir, &check) }
+}
+
 /// Removes the list of problems from Seikatsu's data folder: its own three files and the folder, never whatever else
 /// is there. Run as administrator it doesn't go through a link, which anyone could have put there to lead it to a
 /// folder that isn't theirs. Says whether the list is gone.
 fn forget_problems(data: &Path, admin: bool) -> bool {
     const FILES: [&str; 3] = ["problems.txt", "problems.tmp", "open.txt"];
     let dir = data.join("Problems");
-    let gone = || FILES.iter().all(|f| std::fs::symlink_metadata(dir.join(f)).is_err());
-    if (admin && !no_links(&dir.join(FILES[0]))) || std::fs::symlink_metadata(&dir).is_ok_and(|m| !m.is_dir()) {
-        return gone();
+    if !owned_folder(data, admin) {
+        return false;
     }
+    if !real_below(data, &dir.join(FILES[0])) {
+        return std::fs::symlink_metadata(&dir).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    }
+    let gone = || FILES.iter().all(|f| std::fs::symlink_metadata(dir.join(f)).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound));
     // Another program may be reading one of them, so this is tried for a moment.
     for wait in [0, 250, 250, 500] {
         std::thread::sleep(Duration::from_millis(wait));
@@ -177,13 +187,15 @@ fn forget_problems(data: &Path, admin: bool) -> bool {
 /// Says what had to stay.
 fn forget(data: &Path, admin: bool) -> String {
     let mut left = String::new();
+    if !owned_folder(data, admin) {
+        if std::fs::symlink_metadata(data).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+            return left;
+        }
+        return "The data folder may lead through a link. Its contents, including problems.txt, were left alone. ".into();
+    }
     // First, while the folder is as Seikatsu left it.
     if !forget_problems(data, admin) {
         left += "The list of problems Seikatsu kept (the file problems.txt) couldn't be deleted. It names no apps, only what went wrong and when. ";
-    }
-    if admin && data.exists() && !no_links(&data.join("settings.json")) {
-        left += &format!("{} leads to another folder through a link, so with administrator rights nothing in it was deleted. ", data.display());
-        return left;
     }
     // A browser process may hold its cache a moment longer.
     for _ in 0..10 {
@@ -209,8 +221,8 @@ fn forget(data: &Path, admin: bool) -> String {
 pub fn uninstall() -> Result<String, String> {
     let admin = raised();
     // Before anything is gone: what stays behind a link would have no uninstaller any more.
-    if admin && dir().exists() && !no_links(&dir().join(EXE)) {
-        return Err(format!("{} leads to another folder through a link, and with administrator rights nothing behind a link is deleted. Start this without those rights, or delete that folder yourself.", dir().display()));
+    if !owned_folder(&dir(), admin) && !std::fs::symlink_metadata(dir()).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+        return Err("The program folder may lead through a link. Check the folder before removing Seikatsu.".into());
     }
     // This uninstaller may be the installed exe too, so it leaves itself out.
     let exe = dir().join(EXE);
@@ -278,6 +290,10 @@ mod tests {
         fill(&other);
         fs::write(other.join("Problems/theirs.txt"), "x").unwrap();
         link(&data, &other);
+        assert!(!owned_folder(&data, false));
+        assert!(!owned_folder(&data, true));
+        assert!(owned_folder(&data.join("Problems"), false));
+        assert!(!owned_folder(&data.join("Problems"), true));
         let left = forget(&data, true);
         assert!(left.contains("problems.txt") && left.contains("through a link"), "{left}");
         for f in ["Problems/problems.txt", "settings.json", "webview/x", "downloads/x"] {
@@ -286,12 +302,12 @@ mod tests {
         // The same if the link is higher up.
         link(&root.join("up"), &root);
         assert!(forget(&root.join("up/other"), true).contains("through a link") && other.join("settings.json").exists());
-        // The person's own rights: Seikatsu's things go, and nothing else.
-        assert_eq!(forget(&data, false), "");
-        assert!(!other.join("Problems/problems.txt").exists() && !other.join("settings.json").exists() && other.join("Problems/theirs.txt").exists());
-        assert!(fs::symlink_metadata(&data).is_err());
+        // An ordinary start must leave the target alone too.
+        assert!(forget(&data, false).contains("through a link"));
+        assert!(other.join("Problems/problems.txt").exists() && other.join("settings.json").exists() && other.join("Problems/theirs.txt").exists());
+        assert!(fs::symlink_metadata(&data).is_ok());
         // Folders inside are links: only the links go, or nothing.
-        fill(&other);
+        let data = root.join("inner");
         fs::create_dir_all(&data).unwrap();
         for f in ["Problems", "webview", "downloads"] {
             link(&data.join(f), &other.join(f));
@@ -303,6 +319,16 @@ mod tests {
             assert!(other.join(f).exists(), "{f}");
         }
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn round_two_owned_folder_needs_a_directory() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(owned_folder(root, false));
+        for path in [root.join("Cargo.toml"), root.join("Cargo.toml/inside")] {
+            assert!(!owned_folder(&path, false));
+            assert!(!owned_folder(&path, true));
+        }
     }
 
     #[test]
