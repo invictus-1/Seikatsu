@@ -33,6 +33,9 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 const FRESH: u64 = 60 * 60;
 /// "Check now" asks again at once, but not twice within this.
 const JUST_ASKED: u64 = 60;
+/// After a check where some answer didn't come, neither a start nor a click asks again within this. Asking all 15
+/// again at once each time would use up GitHub's 60 questions in four tries, and then installing fails too.
+const RETRY: u64 = 5 * 60;
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default, rename_all = "camelCase")]
@@ -70,7 +73,31 @@ impl Prefs {
 #[derive(Serialize, Deserialize, Default)]
 struct Known {
     asked: u64,
+    /// Every app's answer came with the last check. Only then is "up to date" true.
+    #[serde(default)]
+    complete: bool,
+    /// When the last check came back incomplete. Only kept while Seikatsu is open.
+    #[serde(skip)]
+    failed: u64,
     releases: HashMap<String, Release>,
+}
+
+impl Known {
+    /// Whether to ask GitHub now: after the hour, or a minute after the last click. After an incomplete check, a few
+    /// minutes either way; a click then is told so.
+    fn due(&self, now: u64, force: bool) -> Result<bool, String> {
+        if force && self.failed != 0 && now.abs_diff(self.failed) < RETRY {
+            return Err("Some apps couldn't be checked just now. Try again in a few minutes.".into());
+        }
+        Ok(now.abs_diff(self.asked) >= if force { JUST_ASKED } else { FRESH })
+    }
+
+    fn answered(&mut self, now: u64, complete: bool) {
+        self.complete = complete;
+        self.failed = if complete { 0 } else { now };
+        // Saved as if asked a little less than an hour ago, so the next start asks again after RETRY.
+        self.asked = if complete { now } else { now.saturating_sub(FRESH - RETRY) };
+    }
 }
 
 pub struct Hub {
@@ -189,6 +216,8 @@ struct View {
     version: &'static str,
     hub_update: Option<String>,
     asked: u64,
+    /// The last check had every answer.
+    complete: bool,
     prefs: Prefs,
     apps: Vec<Card>,
 }
@@ -199,9 +228,9 @@ fn view(hub: State<Hub>) -> View {
 }
 
 fn look(hub: &Hub) -> View {
-    let (hub_update, asked) = {
+    let (hub_update, asked, complete) = {
         let known = hub.known.lock().unwrap();
-        (known.releases.get(HUB.id).map(|r| r.version.clone()).filter(|v| releases::newer(v, env!("CARGO_PKG_VERSION"))), known.asked)
+        (known.releases.get(HUB.id).map(|r| r.version.clone()).filter(|v| releases::newer(v, env!("CARGO_PKG_VERSION"))), known.asked, known.complete)
     };
     // Copied out first: a lock taken inside the View below would be held while `card` needs it.
     let prefs = hub.prefs.lock().unwrap().clone();
@@ -209,6 +238,7 @@ fn look(hub: &Hub) -> View {
         version: env!("CARGO_PKG_VERSION"),
         hub_update,
         asked,
+        complete,
         prefs,
         apps: APPS.iter().map(|a| card(hub, a)).filter(|c| c.here || c.repo.is_some()).collect(),
     }
@@ -217,8 +247,7 @@ fn look(hub: &Hub) -> View {
 /// Asks GitHub for every app's newest release, all at once.
 #[tauri::command(async)]
 fn check(hub: State<Hub>, force: bool) -> Result<(), String> {
-    let age = now().abs_diff(hub.known.lock().unwrap().asked);
-    if age < if force { JUST_ASKED } else { FRESH } {
+    if !hub.known.lock().unwrap().due(now(), force)? {
         return Ok(());
     }
     let answers: Vec<(&App, Result<Release, trouble::Fault>)> = std::thread::scope(|s| {
@@ -239,11 +268,9 @@ fn check(hub: State<Hub>, force: bool) -> Result<(), String> {
             }
         }
     }
-    if any {
-        // Partial results are useful, but can't stand in for a successful check on retry.
-        known.asked = if problem.is_none() { now() } else { 0 };
-        save("releases.json", &*known);
-    }
+    // Partial answers are kept, but the next question waits a few minutes, not the hour.
+    known.answered(now(), problem.is_none());
+    save("releases.json", &*known);
     match problem {
         Some((name, e)) if any => Err(format!("{name} couldn't be checked. {e}")),
         Some((_, e)) => Err(e),
@@ -535,6 +562,43 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Made-up answers and times only: nothing is asked.
+    #[test]
+    fn an_incomplete_check_waits_a_few_minutes_not_the_hour() {
+        let t = 1_800_000_000;
+        let mut known = Known::default();
+        assert_eq!(known.due(t, false), Ok(true));
+        // All answers came: the normal hour, and a click a minute later may ask.
+        known.answered(t, true);
+        assert!(known.complete);
+        assert_eq!(known.due(t + 10, true), Ok(false));
+        assert_eq!(known.due(t + JUST_ASKED, true), Ok(true));
+        assert_eq!(known.due(t + FRESH - 1, false), Ok(false));
+        assert_eq!(known.due(t + FRESH, false), Ok(true));
+        // One answer missing: nothing new for a few minutes, at start or on a click.
+        let t = t + FRESH;
+        known.answered(t, false);
+        assert!(!known.complete);
+        for wait in [0, 60, RETRY - 1] {
+            assert_eq!(known.due(t + wait, false), Ok(false), "{wait}");
+            assert!(known.due(t + wait, true).is_err(), "{wait}");
+        }
+        assert_eq!(known.due(t + RETRY, false), Ok(true));
+        assert_eq!(known.due(t + RETRY, true), Ok(true));
+        // After a restart only the saved time is left, and it still waits.
+        let saved: Known = serde_json::from_str(&serde_json::to_string(&known).unwrap()).unwrap();
+        assert!(!saved.complete && saved.failed == 0);
+        assert_eq!(saved.due(t + RETRY - 1, false), Ok(false));
+        assert_eq!(saved.due(t + RETRY, false), Ok(true));
+        // A file from 0.7.0 has no `complete`: not promised.
+        let old: Known = serde_json::from_str(r#"{"asked":1,"releases":{}}"#).unwrap();
+        assert!(!old.complete);
+        // Then a complete check again: back to the hour.
+        known.answered(t + RETRY, true);
+        assert_eq!(known.due(t + RETRY + 61, true), Ok(true));
+        assert_eq!(known.due(t + RETRY + FRESH - 1, false), Ok(false));
+    }
 
     /// Made-up paths only: nothing is looked up, started or opened.
     #[test]

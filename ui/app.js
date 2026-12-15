@@ -26,6 +26,8 @@ const WORKING = ['queued', 'downloading', 'checking', 'ready', 'installing'];
 const working = (id) => WORKING.includes(jobs.get(id)?.phase);
 const yours = () => view.apps.filter((a) => jobs.get(a.id)?.phase === 'yours'); // setups the person starts
 const updates = () => view.apps.filter((a) => a.update && jobs.get(a.id)?.phase !== 'yours');
+// The last check had every answer and every version could be compared: only then is "up to date" true.
+const current = () => !!view.complete && !view.apps.some((a) => a.here && (!a.installed || !a.latest));
 const mb = (n) => (n ? `${Math.max(1, Math.round(n / 1048576))} MB` : '');
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -153,10 +155,10 @@ function paintSuite() {
     act.textContent = 'Show the folder';
   } else if (have === view.apps.length) {
     head = 'The set is complete';
-    sub = `All ${have} apps are installed.`;
+    sub = !checking && current() ? `All ${have} apps are here and up to date.` : `All ${have} apps are installed.`;
     act.hidden = true;
   } else {
-    head = have ? 'Your apps' : 'Choose your apps';
+    head = !have ? 'Choose your apps' : !checking && current() ? 'Everything is up to date' : 'Your apps';
     sub = have ? `${have} of ${view.apps.length} apps are here. Pick more from the tray.` : 'Pick any you like from the tray, or take the whole set.';
     act.textContent = have ? 'Select the rest' : 'Select all';
   }
@@ -294,7 +296,7 @@ async function check(force) {
       view = await call('view');
       if (!updates().length && !view.hubUpdate) {
         const unknown = view.apps.some((a) => a.here && (!a.installed || !a.latest));
-        toast(unknown ? "Some versions couldn't be compared." : 'No new updates found in the last check.');
+        toast(current() ? 'Everything you have is up to date.' : unknown ? "Some versions couldn't be compared." : 'No new updates found in the last check.');
       }
     }
   } catch (e) {

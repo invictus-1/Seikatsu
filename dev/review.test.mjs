@@ -21,18 +21,27 @@ test('clearing a query also removes the old note previews', () => {
   assert.equal(fields.found.textContent, '');
 });
 
-test('a missing or incomplete check never promises all apps are current', () => {
-  const state = app.slice(app.indexOf('function paintSuite()'), app.indexOf('/** Release notes'));
-  const nodes = { crest: { dataset: {}, classList: { toggle() {} } } };
-  const render = (asked, latest, checking) => {
+test('only a complete check says everything is up to date', () => {
+  const state = app.match(/^const current = .*$/m)[0] + '\n' + app.slice(app.indexOf('function paintSuite()'), app.indexOf('/** Release notes'));
+  const render = ({ complete, latest = '1.0.0', checking = false, more = false }) => {
+    const nodes = { crest: { dataset: {}, classList: { toggle() {} } } };
+    const apps = [{ id: 'demo', here: true, installed: '1.0.0', latest }];
+    if (more) apps.push({ id: 'other', here: false, installed: null, latest: '2.0.0' });
     runInNewContext(state + '\npaintSuite();', {
       $: id => nodes[id] ??= {}, checking, crest() {}, now: () => ({ id: 'royal' }),
       picked: new Set(), updates: () => [], yours: () => [], working: () => false,
-      view: { asked, apps: [{ id: 'demo', here: true, installed: '1.0.0', latest }] },
+      view: { asked: 1, complete, apps },
     });
-    return nodes.subline.textContent;
+    return `${nodes.headline.textContent} / ${nodes.subline.textContent}`;
   };
-  for (const s of [render(0, null, false), render(1, '1.0.0', true)]) assert.doesNotMatch(s, /up to date/);
+  // Every answer came and every version matched: it is true, so it is said.
+  assert.match(render({ complete: true }), /here and up to date/);
+  assert.match(render({ complete: true, more: true }), /^Everything is up to date/);
+  // Still checking, an incomplete check, or a version that couldn't be compared: neutral words.
+  for (const s of [render({ complete: true, checking: true }), render({ complete: false }), render({ complete: true, latest: null }),
+                   render({ complete: false, more: true }), render({ complete: true, checking: true, more: true }), render({})]) {
+    assert.doesNotMatch(s, /up to date/, s);
+  }
 });
 
 test('a failed setup restores choices and a way to cancel removal', async () => {
