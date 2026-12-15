@@ -1,9 +1,8 @@
-"""Draws the Royal Wisteria theme (ui/royal) and the app icon (dev/icon.svg) with the tools that draw the
+"""Draws the Royal Wisteria theme (ui/royal) with the tools that draw the
 GitHub profile, so the two match. Run it after adding an app.
 
     git clone https://github.com/invictus-1/invictus-1 <folder>
     python tools/royal.py <folder>
-    python tools/icons.py
 
 Windows only: it needs Palatino and the Kouzan brush font (installed by hand), and fonttools.
 """
@@ -115,31 +114,7 @@ mask('seikatsu', 76, 76, brush('生活', 38, 2.5, 34, 3))
 heart = brush('生活', 0, -26.5, 25.5, 2)
 (OUT / 'heart.js').write_text(f"// Made by tools/royal.py.\nexport const RING = '{RING}';\nexport const SEIKATSU = '{heart}';\n", 'utf8', newline='\n')
 
-# The app icon: white stone in a lacquer frame, and the crest with 生 in its heart.
-k, R = 12, 84
-hw = R * .82 * math.sin(math.pi / k)
+# The app icon is no longer drawn here: dev/icon.svg and dev/icon-small.svg are "Under one roof" (2026-12-14),
+# kept as they are. Run tools/icons.py after changing them.
 
-
-def side(m, back=False):
-    p = [(0, -.36 * R), (m * hw * .5, -.5 * R), (m * hw * 1.15, -.66 * R), (m * hw, -.84 * R), (m * hw * .9, -.98 * R), (m * hw * .4, -1.02 * R), (0, -.965 * R)]
-    p = [f'{n(x)} {n(y)}' for x, y in (p[::-1] if back else p)]
-    return f"C{' '.join(p[1:4])}C{' '.join(p[4:])}"
-
-
-petal = f'M0 {n(-.36 * R)}{side(-1)}{side(1, True)}Z'
-(ROOT / 'dev/icon.svg').write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256"><defs>{GOLD}
-<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".4" stop-color="#efc562"/><stop offset=".7" stop-color="#c08a30"/><stop offset="1" stop-color="#f7d988"/></linearGradient>
-<linearGradient id="w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e6dcf2"/></linearGradient>
-<linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a2fd0"/><stop offset=".5" stop-color="{DEEP}"/><stop offset="1" stop-color="{NIGHT}"/></linearGradient>
-<radialGradient id="d"><stop offset=".4" stop-color="#8b3fe0"/><stop offset="1" stop-color="{DEEP}"/></radialGradient></defs>
-<rect x="6" y="6" width="244" height="244" rx="50" fill="url(#l)"/><rect x="19" y="19" width="218" height="218" rx="38" fill="url(#w)" stroke="url(#g)" stroke-width="5"/>
-<circle cx="128" cy="128" r="98" fill="url(#d)" stroke="url(#g)" stroke-width="5"/>
-<g transform="translate(128 128)" fill="url(#g)" stroke="{DEEP}" stroke-width="1.6">{''.join(f'<path transform="rotate({i * 360 / k:g})" d="{petal}"/>' for i in range(k))}</g>
-<circle cx="128" cy="128" r="52" fill="#fffdf8" stroke="url(#g)" stroke-width="4"/>
-<path d="{brush('生', 128, 93, 70)}" fill="{DEEP}" stroke="{DEEP}" stroke-width="3" stroke-linejoin="round"/></svg>''', 'utf8', newline='\n')
-# For the taskbar and other small places: only the brushwork.
-(ROOT / 'dev/icon-small.svg').write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256"><defs>
-<linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b3fe0"/><stop offset="1" stop-color="#4a1290"/></linearGradient></defs>
-<rect width="256" height="256" rx="56" fill="url(#l)"/><rect x="25" y="25" width="206" height="206" rx="34" fill="#fffdf8" stroke="#e8b84e" stroke-width="10"/>
-<path d="{brush('生', 128, 45, 166)}" fill="{DEEP}" stroke="{DEEP}" stroke-width="8" stroke-linejoin="round"/></svg>''', 'utf8', newline='\n')
 print(*(f'{f.name} {f.stat().st_size}' for f in sorted(OUT.iterdir())), sep='\n')
