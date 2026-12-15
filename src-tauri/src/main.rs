@@ -40,6 +40,9 @@ const RETRY: u64 = 5 * 60;
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Prefs {
+    /// The file could not be opened or understood. Session changes stay in memory.
+    #[serde(skip)]
+    protected: bool,
     check_on_open: bool,
     opening: bool,
     motion: bool,
@@ -54,11 +57,46 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { check_on_open: true, opening: true, motion: true, theme: "royal".into(), royal: true, paths: HashMap::new() }
+        Prefs { protected: false, check_on_open: true, opening: true, motion: true, theme: "royal".into(), royal: true, paths: HashMap::new() }
     }
 }
 
 impl Prefs {
+    fn from_file(read: std::io::Result<Vec<u8>>) -> Self {
+        match read {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Self::default(),
+            Ok(bytes) => if let Ok(p) = serde_json::from_slice::<Self>(&bytes) {
+                return p.moved();
+            },
+            Err(_) => {}
+        }
+        // Do not assume the owner allowed a startup check.
+        Self { protected: true, check_on_open: false, ..Self::default() }
+    }
+
+    fn store(&self, write: impl FnOnce(&Self) -> bool) -> bool {
+        self.protected || write(self)
+    }
+
+    fn reset(&mut self, read: std::io::Result<Vec<u8>>, write: impl FnOnce(&Self) -> bool) -> Result<(), String> {
+        if !self.protected {
+            return Err("Preferences are already available.".into());
+        }
+        match read {
+            Ok(bytes) if serde_json::from_slice::<Self>(&bytes).is_ok() =>
+                return Err("Your preferences are readable again. Reopen Seikatsu to use them.".into()),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound =>
+                return Err("The file is still in use or unavailable. Nothing was replaced.".into()),
+            _ => {}
+        }
+        let defaults = Self::default();
+        if !write(&defaults) {
+            return Err("Couldn't save preferences. Your old file is still there.".into());
+        }
+        *self = defaults;
+        Ok(())
+    }
+
     /// Royal Wisteria took over from Lacquer as the first theme. Lacquer in older settings was
     /// that default, so it moves along once. Any other theme was chosen and stays.
     fn moved(mut self) -> Self {
@@ -132,15 +170,27 @@ fn load<T: serde::de::DeserializeOwned + Default>(file: &str) -> T {
 }
 
 /// Written beside the old file first, so a crash never leaves half a file.
-fn save<T: Serialize>(file: &str, value: &T) {
-    let (dir, fresh) = (data_dir(), data_dir().join(format!("{file}.new")));
+fn save<T: Serialize>(file: &str, value: &T) -> bool {
+    use std::io::Write;
+    let dir = data_dir();
+    let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let fresh = dir.join(format!("{file}.{}-{nonce}.new", std::process::id()));
     let saved = std::fs::create_dir_all(&dir)
         .and_then(|()| Ok(serde_json::to_vec_pretty(value)?))
-        .and_then(|b| std::fs::write(&fresh, b))
+        .and_then(|b| {
+            if !setup::real_below(&dir, &fresh) {
+                return Err(std::io::ErrorKind::PermissionDenied.into());
+            }
+            let mut stream = std::fs::File::create_new(&fresh)?;
+            stream.write_all(&b)?;
+            stream.sync_all()
+        })
         .and_then(|()| std::fs::rename(&fresh, dir.join(file)));
     if let Err(e) = saved {
         trouble::note(Problem::Save, &e);
+        return false;
     }
+    true
 }
 
 fn now() -> u64 {
@@ -222,6 +272,7 @@ struct View {
     /// The last check had every answer.
     complete: bool,
     prefs: Prefs,
+    protected: bool,
     apps: Vec<Card>,
 }
 
@@ -242,6 +293,7 @@ fn look(hub: &Hub) -> View {
         hub_update,
         asked,
         complete,
+        protected: prefs.protected,
         prefs,
         apps: APPS.iter().map(|a| card(hub, a)).filter(|c| c.here || c.repo.is_some()).collect(),
     }
@@ -424,10 +476,16 @@ fn show_setups(hub: State<Hub>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn set_prefs(hub: State<Hub>, check_on_open: bool, opening: bool, motion: bool, theme: String) {
+fn set_prefs(hub: State<Hub>, check_on_open: bool, opening: bool, motion: bool, theme: String) -> Result<(), String> {
     let mut p = hub.prefs.lock().unwrap();
     (p.check_on_open, p.opening, p.motion, p.theme) = (check_on_open, opening, motion, theme);
-    save("settings.json", &*p);
+    p.store(|p| save("settings.json", p)).then_some(()).ok_or_else(|| "Couldn't save preferences. Changes are temporary.".into())
+}
+
+#[tauri::command]
+fn reset_prefs(hub: State<Hub>) -> Result<(), String> {
+    let mut p = hub.prefs.lock().unwrap();
+    p.reset(std::fs::read(data_dir().join("settings.json")), |p| save("settings.json", p))
 }
 
 #[derive(Serialize)]
@@ -509,7 +567,10 @@ fn main() {
             }
         });
     }
-    let prefs = load::<Prefs>("settings.json").moved();
+    let prefs = Prefs::from_file(std::fs::read(data_dir().join("settings.json")));
+    if prefs.protected {
+        UNREAD.store(true, SeqCst);
+    }
     let theme = prefs.theme.clone();
     // The window's own colour, seen for a moment while it grows: --black in ui/themes.css.
     let (r, g, b) = match prefs.theme.as_str() {
@@ -526,7 +587,7 @@ fn main() {
     builder
         .manage(Hub { prefs: Mutex::new(prefs), known: Mutex::new(load("releases.json")), queue: Default::default() })
         .manage(mode)
-        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, show_setups, set_prefs, setup_info, setup_run, setup_launch, trouble::problem_log, trouble::clear_problems, trouble::record_problems, trouble::ended_badly, trouble::page_problem])
+        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, show_setups, set_prefs, reset_prefs, setup_info, setup_run, setup_launch, trouble::problem_log, trouble::clear_problems, trouble::record_problems, trouble::ended_badly, trouble::page_problem])
         .setup(move |app| {
             if is_hub {
                 trouble::start();
@@ -653,6 +714,26 @@ mod tests {
         assert!(!local_program(&exe, &base.join("missing-uninstaller.exe")));
         assert!(!local_program(&exe, &base.join("readme.txt")));
         assert!(!local_program(&exe, &base.join("missing/remove.exe")));
+    }
+
+    #[test]
+    fn round_two_preferences_wait_for_a_reset() {
+        let bad = || Ok(b"{bad".to_vec());
+        let denied = || Err(std::io::ErrorKind::PermissionDenied.into());
+        for mut p in [Prefs::from_file(bad()), Prefs::from_file(denied())] {
+            assert!(p.protected && !p.check_on_open);
+            p.theme = "hotaru".into();
+            assert!(p.store(|_| panic!("overwrote protected settings")));
+            assert!(p.reset(denied(), |_| panic!()).is_err());
+            assert!(p.reset(Ok(b"{}".to_vec()), |_| panic!()).is_err());
+            assert!(p.reset(bad(), |_| false).is_err());
+            assert!(p.protected && p.theme == "hotaru");
+            assert!(p.reset(bad(), |fresh| fresh.theme == "royal").is_ok());
+            assert!(!p.protected && p.check_on_open);
+            assert!(p.reset(bad(), |_| panic!()).is_err());
+        }
+        assert!(!Prefs::from_file(Err(std::io::ErrorKind::NotFound.into())).protected);
+        assert!(!Prefs::from_file(Ok(b"{}".to_vec())).protected);
     }
 
     #[test]

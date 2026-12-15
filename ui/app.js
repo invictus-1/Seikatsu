@@ -467,7 +467,29 @@ $('prefs-open').addEventListener('click', () => {
   $('p-opening').checked = view.prefs.opening;
   $('p-motion').checked = view.prefs.motion;
   $('about-hub').textContent = `Seikatsu ${view.version}. It only talks to GitHub, to look for updates and download what you choose.`;
+  $('reset-note').hidden = !view.protected;
   $('prefs').showModal();
+});
+$('reset-ask').addEventListener('click', () => {
+  $('reset-error').textContent = '';
+  $('reset-confirm').showModal();
+});
+$('reset-cancel').addEventListener('click', () => $('reset-confirm').close());
+$('reset-yes').addEventListener('click', async () => {
+  $('reset-yes').disabled = true;
+  try {
+    await call('reset_prefs');
+    $('reset-confirm').close();
+    $('prefs').close();
+    await refresh();
+    dress(view.prefs.theme);
+    applyPrefs();
+    toast('Preferences reset.');
+  } catch (e) {
+    $('reset-error').textContent = String(e);
+  } finally {
+    $('reset-yes').disabled = false;
+  }
 });
 $('prefs').addEventListener('change', (e) => {
   const picked = $('themes').querySelector(':checked').value;
@@ -539,4 +561,5 @@ await document.fonts.ready;
 await win.show();
 win.setFocus?.();
 trouble.afterCrash();
-if (view.prefs.checkOnOpen) check(false);
+if (view.protected) toast("Couldn't read preferences. Changes are temporary until you reset them in Preferences.");
+else if (view.prefs.checkOnOpen) check(false);

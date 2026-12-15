@@ -28,11 +28,16 @@ async function job(id) {
   tell('done');
 }
 const api = {
-  view: () => ({ version: '0.1.0', hubUpdate: null, asked: 0, complete: !q.has('incomplete'), prefs, apps: structuredClone(apps.filter((a) => a.here || a.repo)) }),
+  view: () => ({ protected: q.has('unreadable'), version: '0.1.0', hubUpdate: null, asked: 0, complete: !q.has('incomplete'), prefs, apps: structuredClone(apps.filter((a) => a.here || a.repo)) }),
   check: () => wait(900), start: ({ ids }) => void ids.forEach(job), busy: () => running > 0, close_app: () => true,
   find_notes: async ({ words }) => [['Kyoto in March', 'Buy green tea near the station'], ['Shopping', 'Tea, rice, light bulbs'], ['Diary', '', true], ['Ideas', 'A tea timer that only counts time away from the screen']]
     .filter(([t, x]) => words.toLowerCase().split(' ').every((w) => (t + x).toLowerCase().includes(w))).map(([title, text, locked = false], i) => ({ title, text, path: `C:\\Notes\\${i}.md`, line: 1, locked })),
   set_prefs: (p) => void Object.assign(prefs, p),
+  reset_prefs: () => {
+    if (q.has('blocked')) throw Error('The file is still in use or unavailable. Nothing was replaced.');
+    q.delete('unreadable');
+    Object.assign(prefs, { checkOnOpen: true, opening: true, motion: true, theme: 'royal' });
+  },
   setup_info: () => ({ mode: q.get('mode') ?? 'install', version: '0.1.0', existing: q.has('existing'), desktop: true, theme: prefs.theme, dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Seikatsu' }),
   setup_run: async () => { await wait(500); return q.get('left') ?? ''; },
   problem_log: () => log, clear_problems: () => { Object.assign(log, { list: [], report: '' }); return true; }, record_problems: ({ on }) => { Object.assign(log, { on, list: [], report: '' }); return true; },

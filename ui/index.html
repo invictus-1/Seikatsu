@@ -50,8 +50,18 @@
 </div>
 <div id="toast" role="status"></div>
 
+<dialog id="reset-confirm" aria-labelledby="reset-title">
+  <h2 id="reset-title">Reset preferences?</h2>
+  <p>Replace the unreadable file with the original preferences. Your apps and their files stay as they are.</p>
+  <p id="reset-error" role="alert"></p>
+  <div class="row"><button id="reset-cancel" class="quiet" autofocus>Keep the file</button><button id="reset-yes" class="gold">Reset preferences</button></div>
+</dialog>
 <dialog id="prefs" aria-labelledby="prefs-title">
   <h2 id="prefs-title">Preferences</h2>
+  <div id="reset-note" hidden>
+    <p>We couldn't read your preferences. Changes here last until you close Seikatsu. Your file is safe.</p>
+    <button id="reset-ask" class="quiet">Reset preferences…</button>
+  </div>
   <fieldset id="themes"><legend>Theme</legend></fieldset>
   <label class="switch"><input type="checkbox" id="p-check"><span>Check for updates when Seikatsu opens</span></label>
   <label class="switch"><input type="checkbox" id="p-opening"><span>Play the opening</span></label>
