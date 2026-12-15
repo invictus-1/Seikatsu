@@ -444,6 +444,7 @@ setInterval(whisper, 3200);
 function applyPrefs() {
   const move = view.prefs.motion && !still();
   document.documentElement.classList.toggle('still', !move);
+  document.documentElement.classList.toggle('quiet-art', !!view.prefs.quietArt);
   gold.set(move);
 }
 /** The new theme spreads from where it was picked. */
@@ -474,6 +475,7 @@ $('prefs-open').addEventListener('click', () => {
   $('p-check').checked = view.prefs.checkOnOpen;
   $('p-opening').checked = view.prefs.opening;
   $('p-motion').checked = view.prefs.motion;
+  $('p-quiet').checked = !!view.prefs.quietArt;
   $('about-hub').textContent = `Seikatsu ${view.version}. It only talks to GitHub, to look for updates and download what you choose.`;
   $('reset-note').hidden = !view.protected;
   $('prefs').showModal();
@@ -501,9 +503,9 @@ $('reset-yes').addEventListener('click', async () => {
 });
 $('prefs').addEventListener('change', (e) => {
   const picked = $('themes').querySelector(':checked').value;
-  Object.assign(view.prefs, { checkOnOpen: $('p-check').checked, opening: $('p-opening').checked, motion: $('p-motion').checked, theme: picked });
-  const { checkOnOpen, opening, motion } = view.prefs;
-  attempt(call('set_prefs', { checkOnOpen, opening, motion, theme: picked }));
+  Object.assign(view.prefs, { checkOnOpen: $('p-check').checked, opening: $('p-opening').checked, motion: $('p-motion').checked, quietArt: $('p-quiet').checked, theme: picked });
+  const { checkOnOpen, opening, motion, quietArt } = view.prefs;
+  attempt(call('set_prefs', { checkOnOpen, opening, motion, quietArt, theme: picked }));
   if (picked !== now().id) dress(picked, e.target.closest('.swatch'));
   applyPrefs();
 });

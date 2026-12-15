@@ -11,7 +11,7 @@ for (const a of apps) {
   Object.assign(a, { checked: 1797334800, here: here.includes(a.id), update: old.includes(a.id), latest: a.repo && '1.2.0', size: a.repo ? (a.name.length * 7 + 3) * 1048576 : 0, settings: true, searches: a.id === 'zakki', removable: true, notes: '## New\n- **Faster** opening\n- A `quiet` fix for [long names](x)', date: '' });
   a.installed = a.here ? (a.update ? '1.1.0' : '1.2.0') : null;
 }
-const prefs = { checkOnOpen: true, opening: !q.has('still'), motion: true, theme: q.get('theme') ?? 'royal', paths: {} };
+const prefs = { checkOnOpen: true, opening: !q.has('still'), motion: true, quietArt: false, theme: q.get('theme') ?? 'royal', paths: {} };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let hear = () => {}, running = 0, turn = Promise.resolve();
 async function job(id) {
@@ -36,7 +36,7 @@ const api = {
   reset_prefs: () => {
     if (q.has('blocked')) throw Error('The file is still in use or unavailable. Nothing was replaced.');
     q.delete('unreadable');
-    Object.assign(prefs, { checkOnOpen: true, opening: true, motion: true, theme: 'royal' });
+    Object.assign(prefs, { checkOnOpen: true, opening: true, motion: true, quietArt: false, theme: 'royal' });
   },
   setup_info: () => ({ mode: q.get('mode') ?? 'install', version: '0.1.0', existing: q.has('existing'), desktop: true, theme: prefs.theme, dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Seikatsu' }),
   setup_run: async () => { await wait(500); return q.get('left') ?? ''; },

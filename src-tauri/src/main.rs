@@ -46,6 +46,7 @@ pub struct Prefs {
     check_on_open: bool,
     opening: bool,
     motion: bool,
+    quiet_art: bool,
     /// One of ui/themes.js. The page falls back to the first for a name it doesn't know.
     theme: String,
     /// Settings from before 0.5 don't have this. See [`Prefs::moved`].
@@ -57,7 +58,7 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { protected: false, check_on_open: true, opening: true, motion: true, theme: "royal".into(), royal: true, paths: HashMap::new() }
+        Prefs { protected: false, check_on_open: true, opening: true, motion: true, quiet_art: false, theme: "royal".into(), royal: true, paths: HashMap::new() }
     }
 }
 
@@ -498,9 +499,9 @@ fn show_setups(hub: State<Hub>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn set_prefs(hub: State<Hub>, check_on_open: bool, opening: bool, motion: bool, theme: String) -> Result<(), String> {
+fn set_prefs(hub: State<Hub>, check_on_open: bool, opening: bool, motion: bool, quiet_art: bool, theme: String) -> Result<(), String> {
     let mut p = hub.prefs.lock().unwrap();
-    (p.check_on_open, p.opening, p.motion, p.theme) = (check_on_open, opening, motion, theme);
+    (p.check_on_open, p.opening, p.motion, p.quiet_art, p.theme) = (check_on_open, opening, motion, quiet_art, theme);
     p.store(|p| save("settings.json", p)).then_some(()).ok_or_else(|| "Couldn't save preferences. Changes are temporary.".into())
 }
 
@@ -768,6 +769,16 @@ mod tests {
         assert_eq!(saved.checked["kura"], 123);
         assert_eq!(saved.checked["tenki"], 456);
         assert!(!saved.checked.contains_key("doga"));
+    }
+
+    #[test]
+    fn round_two_quiet_art_is_opt_in() {
+        let mut p: Prefs = serde_json::from_str(r#"{"theme":"dennou","motion":false}"#).unwrap();
+        assert!(!p.quiet_art);
+        p.quiet_art = true;
+        let data = serde_json::to_value(&p).unwrap();
+        assert_eq!(data["quietArt"], true);
+        assert!(!serde_json::from_value::<Prefs>(data).unwrap().motion);
     }
 
     #[test]

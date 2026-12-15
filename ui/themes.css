@@ -213,6 +213,8 @@
 /* The scene behind the crest. It fades out under the tray. */
 #scene { position: fixed; left: 0; top: 0; height: 100%; aspect-ratio: 420 / 760; min-width: 34%; pointer-events: none; -webkit-mask: linear-gradient(90deg, #000 70%, transparent); mask: linear-gradient(90deg, #000 70%, transparent); }
 #scene svg { display: block; width: 100%; height: 100%; }
+:root.quiet-art:is([data-theme="yukiguni"], [data-theme="dennou"]) #scene { opacity: .55; }
+:root.quiet-art:is([data-theme="yukiguni"], [data-theme="dennou"]) #dust { opacity: .4; }
 
 /* How each lid opens: cloth and snow lift, the neon shutter splits, the plate breaks along its seam */
 :is([data-theme="aizome"], [data-theme="yukiguni"]) #lid i:nth-child(n) { animation-name: lift; }
