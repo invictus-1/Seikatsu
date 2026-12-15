@@ -137,6 +137,19 @@ pub fn no_links(file: &Path) -> bool {
     file.ancestors().skip(1).all(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir() && m.file_attributes() & REPARSE_POINT == 0))
 }
 
+/// Like `no_links`, but only from `base` down: `file` is inside `base`, and `base` and every folder between them is a
+/// real one. What is above `base` doesn't matter, so a user folder moved to another drive with a link still works.
+pub fn real_below(base: &Path, file: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    use std::path::Component;
+    const REPARSE_POINT: u32 = 0x400;
+    let Ok(rest) = file.strip_prefix(base) else { return false };
+    !rest.as_os_str().is_empty()
+        && rest.components().all(|c| matches!(c, Component::Normal(_)))
+        && file.ancestors().skip(1).take_while(|d| d.starts_with(base))
+            .all(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir() && m.file_attributes() & REPARSE_POINT == 0))
+}
+
 /// Removes the list of problems from Seikatsu's data folder: its own three files and the folder, never whatever else
 /// is there. Run as administrator it doesn't go through a link, which anyone could have put there to lead it to a
 /// folder that isn't theirs. Says whether the list is gone.

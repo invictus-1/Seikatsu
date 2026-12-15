@@ -79,11 +79,16 @@ fn failed(h: &AppHandle, id: &'static str, e: Fault) {
 
 /// A new folder each time, so nothing already on disk can be run by mistake.
 fn folder(id: &str) -> Result<PathBuf, Fault> {
+    folder_in(&crate::data_dir(), id)
+}
+
+fn folder_in(base: &Path, id: &str) -> Result<PathBuf, Fault> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    let dir = crate::data_dir().join("downloads").join(format!("{id}-{}-{stamp}", std::process::id()));
+    let dir = base.join("downloads").join(format!("{id}-{}-{stamp}", std::process::id()));
     let parent = dir.parent().unwrap();
     std::fs::create_dir_all(parent).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't create the downloads folder. {e}")))?;
-    if !crate::setup::no_links(&dir) {
+    // Only from Seikatsu's own folder down: above it, a user folder moved with a link is fine.
+    if !crate::setup::real_below(base, &dir) {
         return Err(Fault::new(Problem::Disk, Detail::None, "The downloads folder goes through a link."));
     }
     std::fs::create_dir(&dir).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't make a folder for the download. {e}")))?;
@@ -91,20 +96,25 @@ fn folder(id: &str) -> Result<PathBuf, Fault> {
 }
 
 fn clean(file: &Path) {
-    if let Some(dir) = file.parent().filter(|_| crate::setup::no_links(file)) {
+    clean_in(&crate::data_dir(), file);
+}
+
+fn clean_in(base: &Path, file: &Path) {
+    if let Some(dir) = file.parent().filter(|_| crate::setup::real_below(base, file)) {
         let _ = std::fs::remove_file(file);
         let _ = std::fs::remove_dir(dir);
     }
 }
 
 /// A crash may leave an unfinished setup. Never recursively empty a folder just because it is old.
-pub fn clean_old(dir: &Path) {
+/// `base` is Seikatsu's data folder; nothing outside it is touched.
+pub fn clean_old(base: &Path, dir: &Path) {
     let Some(name) = dir.file_name().and_then(|s| s.to_str()) else { return };
     let mut parts = name.split('-');
     let Some(id) = parts.next() else { return };
     if (id != "yours" && catalog::find(id).is_none()) || parts.clone().count() != 2
         || !parts.all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
-        || !crate::setup::no_links(&dir.join("entry")) {
+        || !crate::setup::real_below(base, &dir.join("entry")) {
         return;
     }
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -112,7 +122,7 @@ pub fn clean_old(dir: &Path) {
         let Some(name) = file.to_str() else { continue };
         let ours = |a: &App| (a.id == id || (id == "yours" && a.by_hand)) && name.starts_with(a.asset);
         if name.ends_with(".exe") && catalog::APPS.iter().chain([&catalog::HUB]).any(ours) {
-            clean(&entry.path());
+            clean_in(base, &entry.path());
         }
     }
     let _ = std::fs::remove_dir(dir);
@@ -263,16 +273,50 @@ mod tests {
     #[test]
     fn unrelated_downloads_survive_cleanup() {
         use std::fs;
-        let dir = std::env::temp_dir().join(format!("kura-{}-{}", std::process::id(), crate::now()));
-        fs::create_dir(&dir).unwrap();
+        let base = std::env::temp_dir().join(format!("seikatsu-clean-{}-{}", std::process::id(), crate::now()));
+        let dir = base.join("downloads").join(format!("kura-{}-{}", std::process::id(), crate::now()));
+        fs::create_dir_all(&dir).unwrap();
         let setup = dir.join("Kura-Setup-1.0.0.exe");
         let personal = dir.join("draft.txt");
         fs::write(&setup, b"sample").unwrap();
         fs::write(&personal, b"keep").unwrap();
-        clean_old(&dir);
+        clean_old(&base, &dir);
         assert!(personal.is_file() && !setup.exists());
-        fs::remove_file(personal).unwrap();
-        fs::remove_dir(dir).unwrap();
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    /// Made-up folders in temp only. A link above Seikatsu's own folder is fine; one below it is refused.
+    #[test]
+    fn only_links_below_the_data_folder_stop_a_download() {
+        use std::fs;
+        use std::process::Command;
+        let link = |at: &Path, to: &Path| assert!(Command::new("cmd").args(["/c", "mklink", "/J"]).arg(at).arg(to).output().unwrap().status.success());
+        let root = std::env::temp_dir().join(format!("seikatsu-links-{}-{}", std::process::id(), crate::now()));
+        let real_home = root.join("D-drive-home");
+        fs::create_dir_all(&real_home).unwrap();
+        // Like a user folder moved to another drive: the base is reached through a junction above it.
+        let moved = root.join("home");
+        link(&moved, &real_home);
+        let base = moved.join("Seikatsu");
+        let dir = folder_in(&base, "kura").unwrap();
+        assert!(dir.is_dir() && real_home.join("Seikatsu/downloads").join(dir.file_name().unwrap()).is_dir());
+        // A junction inside Seikatsu's own folder: refused, and nothing is made behind it.
+        let other = root.join("elsewhere");
+        fs::create_dir_all(&other).unwrap();
+        let base2 = root.join("plain");
+        fs::create_dir_all(&base2).unwrap();
+        link(&base2.join("downloads"), &other);
+        assert!(folder_in(&base2, "kura").is_err());
+        assert_eq!(fs::read_dir(&other).unwrap().count(), 0);
+        // The same check guards removing a file.
+        let kept = other.join("Kura-Setup-1.0.0.exe");
+        fs::write(&kept, b"sample").unwrap();
+        clean_in(&base2, &base2.join("downloads").join("Kura-Setup-1.0.0.exe"));
+        assert!(kept.is_file());
+        // Junctions go first, so removing the rest never follows them.
+        fs::remove_dir(&moved).unwrap();
+        fs::remove_dir(base2.join("downloads")).unwrap();
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
