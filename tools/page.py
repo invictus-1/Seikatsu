@@ -24,6 +24,16 @@ rust = (ROOT / 'src-tauri/src/catalog.rs').read_text('utf8').split('pub const AP
 APPS = re.findall(r'App \{\s+id: "(\w+)", kanji: "([^"]+)", name: "([^"]+)", english: "([^"]+)"', rust)
 
 
+def name_mark(ry):
+    """Keep the release artwork beside the title in both banner sizes."""
+    icon = (ROOT / 'dev/icon.svg').read_text('utf8').strip()
+    body = icon.split('>', 1)[1].removesuffix('</svg>')
+    # The crest and frame have their own gradients in the same document.
+    body = body.replace('id="', 'id="newMark-').replace('url(#', 'url(#newMark-')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" x="662" y="{ry - 52:g}" '
+            f'width="64" height="64" viewBox="0 0 128 128">{body}</svg>')
+
+
 def banner(path, h=306, still=False):
     """Seikatsu's crest in a round window, beside its name."""
     s = Svg(834, h, 'Seikatsu: one home for the whole suite', IVORY, 'marble')
@@ -49,6 +59,7 @@ def banner(path, h=306, still=False):
     s.add(s.text(x + 1, ry + 47, 'One home for every app.', 24, 'roman', c['text']))
     s.add(s.text(x + 1, ry + 77, 'Pick them, install them, keep them new.', 20, 'italic', c['quote']))
     lacquer_frame(s, 40)
+    s.add(name_mark(ry))
     if still:
         s.css.append('*{animation:none!important}.mo{display:none}')
     return s.save(path)
