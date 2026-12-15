@@ -102,10 +102,9 @@
 
 /* The setup window is one framed slab */
 [data-theme="royal"] body > .slab .vines { right: 62px; }
-[data-theme="royal"] #box .kanji { background: none; color: #5a1b94; }
-[data-theme="royal"] #box #crest { width: min(94%, 300px); }
-[data-theme="royal"] body > .slab .mist:nth-of-type(3) { display: none; }
+[data-theme="royal"] #box #crest { width: min(94%, 270px); } /* bigger than before, but clear of the crane as it glides */
 [data-theme="royal"] #seek, [data-theme="royal"] .quiet { border-color: #836499; }
+[data-theme="royal"] .quiet:hover { border-color: var(--gold-lo); }
 [data-theme="royal"] #seek:focus { border-color: var(--gold); }
 [data-theme="royal"] #grid .tile:not(.have) .icon { opacity: 1; filter: saturate(.85); }
 [data-theme="royal"] body:has(#box)::after { content: none; }
