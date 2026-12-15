@@ -6,28 +6,26 @@
 
 ### [⬇ Download for Windows](https://github.com/invictus-1/Seikatsu/releases/latest)
 
-Free · No account · Seikatsu installs for your Windows user
+Free · No account · No administrator needed
 
-[Install](#install) · [Build from source](#build) · [The suite](#the-suite)
-
-<img src="docs/hub.png" width="900" alt="Fourteen apps in Royal Wisteria, with two updates ready. Katsudō needs a manual setup.">
+<img src="docs/seikatsu.webp" width="900" alt="Seikatsu's purple lacquer lid opens, four apps are chosen, ink rises through each scroll's kanji as its app downloads and installs, and the window changes theme">
 
 </div>
 
 ## One window for everything
 
-- 🔴 **See available updates.** Look for the word **Update**. Use **Update all** to fetch them together. For Katsudō, Saihai, Zakki and Shimatsu you open the downloaded setup yourself. Antivirus software may block automatic installs. Saihai and Shimatsu also require administrator approval.
+- 🔴 **See every update at once.** A pink scroll means an update is ready. **Update all** takes care of nearly all of them. For Katsudō, Saihai, Zakki and Shimatsu you double-click the checked setup yourself, because antivirus programs are touchy about those four. Saihai and Shimatsu also ask Windows for administrator approval.
 - 🏮 **Choose what you want.** Take one app or the whole set. They download together and install one by one.
 - 🌸 **Watch the crest fill.** Every app is a petal, and it lights up once the app is yours.
-- 🗝️ **Open, read, remove.** Select an installed app to open it or its settings and see what's new. **Remove in Windows…** opens the Apps list. Check the name there before choosing **Uninstall**.
-- 🖋️ **Find a note.** With Zakki 1.6.0 or newer installed, press **Ctrl+F** to search your notes. Use the arrows to pick a result and **Enter** to open it. The search stays on your PC.
-- 🩹 **See what went wrong.** Open **Preferences**, then **Problems**. The report includes times, error numbers and places in the code. Review it before copying. Seikatsu does not send it.
+- 🗝️ **Open, read, remove.** Select an app to open it or its settings, see what's new or uninstall it. **Uninstall** runs the app's own uninstaller; if Seikatsu can't vouch for it, Windows' list of apps opens instead.
+- 🖋️ **Find a note.** With Zakki 1.6.0 or newer, type a word (or press **Ctrl+F**) to search your notes, and click one to open it. The search stays on your PC.
+- 🩹 **See what went wrong.** **Preferences**, then **Problems** lists it with something to try. It never says which apps you have, and it's never sent anywhere.
 
 ## Nine themes
 
-Seikatsu opens in **Royal Wisteria**, with white marble, purple lacquer and a hanging scroll for every app. Choose another crest and landscape in **Preferences**, or turn movement off. The pictures use sample apps, versions and download sizes.
+Seikatsu opens in **Royal Wisteria**: white marble, purple lacquer, and every app on its own hanging scroll. Each theme has its own crest, scenery and material, and something of its own drifting by: petals, snow, rain or fireflies. Pick one in **Preferences**.
 
-<div align="center"><img src="docs/nine.png" width="100%" alt="Royal Wisteria, Lacquer, Night Blossom, Indigo, Fireflies, Snow Country, Neon Rain, Kintsugi, and Ink and Paper"></div>
+<div align="center"><img src="docs/nine.png" width="100%" alt="Seikatsu in its nine themes: Royal Wisteria, Lacquer, Night Blossom, Indigo, Fireflies, Snow Country, Neon Rain, Kintsugi, and Ink and Paper"></div>
 
 ## The suite
 
@@ -46,36 +44,34 @@ Every app has its own page, with its own download and a place to report problems
 ## Install
 
 1. Download `Seikatsu-Setup` from the [latest release](https://github.com/invictus-1/Seikatsu/releases/latest) and run it.
-2. Open it normally. Seikatsu does not need elevation. If Windows or your antivirus blocks it, stop and check the source and release before continuing.
-3. Choose your apps. Kanade's piano samples add about 1.5 GB to the setup downloads.
+2. If Windows says it protected your PC, click **More info**, then **Run anyway**. That shows up because the setup isn't signed with a paid certificate.
+3. Choose your apps. Kanade's pianos add about 1.5 GB.
 
 Made for Windows 10 and 11, 64-bit. Removing Seikatsu leaves your apps alone.
 
 <div align="center"><img src="docs/setup.png" width="640" alt="Seikatsu's setup window, white marble under wisteria, with a dark crest waiting to bloom"></div>
 
-## What the hub checks when downloading suite setups
+## What it checks before running anything
 
 - Every setup must match the SHA-256 checksum GitHub lists for it.
-- The hub checks the release signature with the key listed for that app and verifies the version. These checks are separate from Windows publisher signing.
-- The catalog sets a minimum version for each app. The hub compares the release with the installed version when it finds an installed copy.
-- For automatic starts the hub checks the file on disk and holds it open while launching. For manual setups the check ends before the file is handed over. If the file changes or disappears, get a fresh copy.
+- Every app, and Seikatsu itself, must also carry its maker's signature, from a key that isn't on GitHub.
+- An old setup can't pose as a new one, and versions with known problems are never installed.
+- The file is checked on disk and locked before it runs. A setup you open yourself is checked up to the moment it's handed to you.
 
-Seikatsu asks GitHub for versions and downloads. If Microsoft WebView2 is missing, Seikatsu offers to download it from Microsoft separately. The suite checks above do not cover that download or a setup obtained outside the hub.
+Seikatsu talks only to GitHub, to ask for versions and download setups. If Windows is missing WebView2, it gets that from Microsoft. Nothing about you or your PC is collected.
 
 ## Build
 
-For a local Windows build, use Rust with the MSVC toolchain, Visual Studio C++ build tools and Windows SDK, Node.js and PowerShell 7. From the project folder run
+Needs Rust, Node.js and PowerShell 7.
 
 ```powershell
-npm ci
+npm install
 ```
 ```powershell
-cargo build --locked --release --manifest-path src-tauri/Cargo.toml
+pwsh tools/build.ps1
 ```
 
-This builds the app under `src-tauri/target/release`. The separate maintainer script `tools/build.ps1` packages the setup and can sign releases. For a design preview with sample data, use Python 3, run `python dev/serve.py` and open `http://127.0.0.1:4179/ui/index.html`. Add `?fresh` or `?all` for the empty or complete set.
-
-The catalog lives in `src-tauri/src/catalog.rs`, the window in `ui/`, and the mock and page tests in `dev/`. Adding a tile also requires the icon and brush artwork. Both `tools/page.py` and `tools/royal.py` need the profile tools folder as an argument and additional fonts. See the requirements at the top of each script.
+This makes `dist/Seikatsu-Setup-<version>.exe`, which is both the setup and the app. To add an app, add one entry to `src-tauri/src/catalog.rs` and its icon to `ui/icons`, then run `python tools/page.py <folder>` to redraw this page's pictures. It and `tools/royal.py` need a copy of the [profile repository](https://github.com/invictus-1/invictus-1) in that folder; see the top of each script. For design work, run `python dev/serve.py` and open `http://localhost:4179/ui/index.html`, which uses made-up data.
 
 Updates are signed with `%USERPROFILE%\.seikatsu-release\update.key`. Keep a backup and never commit it: without it, installed copies can't accept updates.
 
