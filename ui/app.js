@@ -172,6 +172,13 @@ function paintSuite() {
 /** Release notes as plain text, without their markdown marks. */
 const plain = (md) => md.replace(/\r/g, '').replace(/<[^>]+>/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^#+\s*/gm, '').replace(/^\s*[-*]\s+/gm, '• ').replace(/[*_`]{1,3}([^*_`\n]+)[*_`]{1,3}/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
 
+function lastChecked(seconds) {
+  if (!Number.isSafeInteger(seconds) || seconds <= 0) return '';
+  const date = new Date(seconds * 1000);
+  if (!Number.isFinite(date.getTime())) return '';
+  return 'Last checked ' + date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 function paintDetail() {
   const a = view.apps.find((x) => x.id === shown), box = $('detail');
   $('suite').hidden = !!a || !!found;
@@ -208,7 +215,8 @@ function paintDetail() {
   else if (!a.here && a.note) box.append(make('p', 'warn', a.note));
   box.append(row);
   const facts = [a.here && a.installed && `Version ${a.installed}`, !a.here && a.latest && `Version ${a.latest}`, !a.here && mb(a.size), working(a.id) && state(a)].filter(Boolean);
-  if (facts.length) box.append(make('p', 'small', facts.join(', ')));
+  const checked = lastChecked(a.checked);
+  if (facts.length || checked) box.append(make('p', 'small', [facts.join(', '), checked].filter(Boolean).join(' · ')));
   if (links.childNodes.length) box.append(links);
   const d = make('details');
   if (a.notes) {

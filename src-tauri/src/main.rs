@@ -118,9 +118,16 @@ struct Known {
     #[serde(skip)]
     failed: u64,
     releases: HashMap<String, Release>,
+    #[serde(default)]
+    checked: HashMap<String, u64>,
 }
 
 impl Known {
+    fn record(&mut self, id: &str, release: Release, when: u64) {
+        self.releases.insert(id.to_owned(), release);
+        self.checked.insert(id.to_owned(), when);
+    }
+
     /// Whether to ask GitHub now: after the hour, or a minute after the last click. After an incomplete check, a few
     /// minutes either way; a click then is told so.
     fn due(&self, now: u64, force: bool) -> Result<bool, String> {
@@ -214,7 +221,7 @@ impl Hub {
     }
     pub fn remember(&self, id: &str, r: &Release) {
         let mut known = self.known.lock().unwrap();
-        known.releases.insert(id.into(), r.clone());
+        known.record(id, r.clone(), now());
         save("releases.json", &*known);
     }
 }
@@ -241,6 +248,7 @@ struct Card {
     size: u64,
     notes: String,
     date: String,
+    checked: Option<u64>,
 }
 
 fn opens_settings(app: &App, version: Option<&str>) -> bool {
@@ -250,7 +258,10 @@ fn opens_settings(app: &App, version: Option<&str>) -> bool {
 fn card(hub: &Hub, app: &'static App) -> Card {
     let found = hub.find(app);
     let version = found.as_ref().and_then(|f| f.version.clone());
-    let release = hub.known.lock().unwrap().releases.get(app.id).cloned();
+    let (release, checked) = {
+        let known = hub.known.lock().unwrap();
+        (known.releases.get(app.id).cloned(), known.checked.get(app.id).copied())
+    };
     Card {
         id: app.id,
         kanji: app.kanji,
@@ -269,6 +280,7 @@ fn card(hub: &Hub, app: &'static App) -> Card {
         size: release.as_ref().map_or(0, |r| r.size),
         notes: release.as_ref().map(|r| r.notes.clone()).unwrap_or_default(),
         date: release.map(|r| r.date).unwrap_or_default(),
+        checked,
         installed: version,
     }
 }
@@ -325,7 +337,7 @@ fn check(hub: State<Hub>, force: bool) -> Result<(), String> {
         match answer {
             Ok(r) => {
                 any = true;
-                known.releases.insert(app.id.into(), r);
+                known.record(app.id, r, now());
             }
             Err(e) => {
                 let e = e.told();
@@ -741,6 +753,21 @@ mod tests {
         assert!(!local_program(&exe, &base.join("missing-uninstaller.exe")));
         assert!(!local_program(&exe, &base.join("readme.txt")));
         assert!(!local_program(&exe, &base.join("missing/remove.exe")));
+    }
+
+    #[test]
+    fn round_two_check_times_only_advance_for_successful_answers() {
+        let mut known: Known = serde_json::from_str(r#"{"asked":123,"releases":{}}"#).unwrap();
+        assert!(known.checked.is_empty());
+        known.record("kura", Release::default(), 123);
+        known.record("tenki", Release::default(), 124);
+        known.answered(125, true);
+        known.record("tenki", Release::default(), 456);
+        known.answered(457, false);
+        let saved: Known = serde_json::from_slice(&serde_json::to_vec(&known).unwrap()).unwrap();
+        assert_eq!(saved.checked["kura"], 123);
+        assert_eq!(saved.checked["tenki"], 456);
+        assert!(!saved.checked.contains_key("doga"));
     }
 
     #[test]
