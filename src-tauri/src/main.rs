@@ -9,6 +9,7 @@ mod notes;
 mod catalog;
 mod installed;
 mod jobs;
+mod placement;
 mod problem_list;
 mod problems;
 mod releases;
@@ -47,6 +48,7 @@ pub struct Prefs {
     opening: bool,
     motion: bool,
     quiet_art: bool,
+    place: Option<placement::Place>,
     /// One of ui/themes.js. The page falls back to the first for a name it doesn't know.
     theme: String,
     /// Settings from before 0.5 don't have this. See [`Prefs::moved`].
@@ -58,7 +60,7 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { protected: false, check_on_open: true, opening: true, motion: true, quiet_art: false, theme: "royal".into(), royal: true, paths: HashMap::new() }
+        Prefs { protected: false, check_on_open: true, opening: true, motion: true, quiet_art: false, place: None, theme: "royal".into(), royal: true, paths: HashMap::new() }
     }
 }
 
@@ -610,7 +612,7 @@ fn main() {
     builder
         .manage(Hub { prefs: Mutex::new(prefs), known: Mutex::new(load("releases.json")), queue: Default::default() })
         .manage(mode)
-        .invoke_handler(tauri::generate_handler![view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, show_setups, set_prefs, reset_prefs, setup_info, setup_run, setup_launch, trouble::problem_log, trouble::clear_problems, trouble::record_problems, trouble::ended_badly, trouble::page_problem])
+        .invoke_handler(tauri::generate_handler![placement::reveal, view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, show_setups, set_prefs, reset_prefs, setup_info, setup_run, setup_launch, trouble::problem_log, trouble::clear_problems, trouble::record_problems, trouble::ended_badly, trouble::page_problem])
         .setup(move |app| {
             if is_hub {
                 trouble::start();
@@ -647,14 +649,18 @@ fn main() {
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(4000));
                 if let Some(w) = handle.get_webview_window("main") {
-                    let _ = w.show();
+                    if is_hub { placement::show(&w); } else { let _ = w.show(); }
                 }
             });
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("Seikatsu couldn't start")
-        .run(|_, event| {
+        .run(move |app, event| {
+            if is_hub && matches!(&event, tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { .. }, .. }
+                | tauri::RunEvent::ExitRequested { .. }) {
+                placement::remember(app);
+            }
             if let tauri::RunEvent::Exit = event {
                 problems::finish();
             }

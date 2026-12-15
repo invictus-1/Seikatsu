@@ -13,7 +13,7 @@ pub const APP: &str = "Seikatsu";
 /// The app's own source files, the only names an entry may give as its place. A test compares them
 /// with the folders in `SOURCES`.
 pub const FILES: &[&str] = &[
-    "ask.rs", "catalog.rs", "installed.rs", "jobs.rs", "main.rs", "problem_list.rs", "problems.rs", "problems_test.rs", "releases.rs",
+    "ask.rs", "catalog.rs", "installed.rs", "jobs.rs", "main.rs", "placement.rs", "problem_list.rs", "problems.rs", "problems_test.rs", "releases.rs",
     "setup.rs", "trouble.rs", "webview2.rs",
 ];
 #[cfg(test)]
