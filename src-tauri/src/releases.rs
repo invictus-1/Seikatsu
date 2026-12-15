@@ -11,7 +11,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::Path;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -140,24 +140,36 @@ fn parse(app: &App, repo: &str, json: &serde_json::Value) -> Result<Release, Fau
     })
 }
 
-/// Downloads a setup, trying again after a hiccup. `step` gets the share done and says whether to go on.
-pub fn download(r: &Release, to: &Path, mut step: impl FnMut(f64) -> bool) -> Result<(), Fault> {
+/// Reserve the name before downloading. A collision belongs to someone else.
+pub fn new_download(to: &Path) -> Result<File, Fault> {
+    use std::os::windows::fs::OpenOptionsExt;
+    File::options().create_new(true).write(true).share_mode(0).open(to)
+        .map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't start the download. {e}")))
+}
+
+fn restart(out: &mut File) -> std::io::Result<()> {
+    out.rewind()?;
+    out.set_len(0)
+}
+
+/// Retry on the same open handle. A moved directory cannot redirect a retry.
+pub fn download(r: &Release, mut out: File, mut step: impl FnMut(f64) -> bool) -> Result<(), Fault> {
     for pause in [1, 3] {
-        match fetch(r, to, &mut step) {
+        match fetch(r, &mut out, &mut step) {
             Err(e) if e.text() != CANCELLED => std::thread::sleep(Duration::from_secs(pause)),
             done => return done,
         }
     }
-    fetch(r, to, &mut step)
+    fetch(r, &mut out, &mut step)
 }
 
-fn fetch(r: &Release, to: &Path, step: &mut impl FnMut(f64) -> bool) -> Result<(), Fault> {
+fn fetch(r: &Release, out: &mut File, step: &mut impl FnMut(f64) -> bool) -> Result<(), Fault> {
     let unsaved = |e: std::io::Error| Fault::new(Problem::Disk, &e, format!("Couldn't save the download. {e}"));
     if r.size == 0 || r.size > LARGEST {
         return Err(odd("The setup file has an unexpected size."));
     }
     let mut from = agent()?.get(&r.url).call().map_err(say)?.into_reader().take(r.size + 1);
-    let mut out = File::create(to).map_err(unsaved)?;
+    restart(out).map_err(unsaved)?;
     let (mut buf, mut done) = (vec![0u8; 256 * 1024], 0u64);
     loop {
         if !step(done as f64 / r.size as f64) {
@@ -303,6 +315,21 @@ mod tests {
         assert!(verify(&crate::catalog::HUB, &r, &data, None).is_err());
     }
 
+    #[test]
+    fn round_two_download_reserves_a_new_file_and_retries_in_place() {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let path = std::env::temp_dir().join(format!("seikatsu-{}-{stamp}.test", std::process::id()));
+        let mut out = new_download(&path).ok().unwrap();
+        out.write_all(b"first attempt").unwrap();
+        assert!(new_download(&path).is_err());
+        assert_eq!(out.metadata().unwrap().len(), 13);
+        restart(&mut out).unwrap();
+        out.write_all(b"second").unwrap();
+        drop(out);
+        assert!(new_download(&path).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"second");
+    }
+
     /// Downloads every app's real setup and checks it, running nothing:
     /// cargo test --release live -- --ignored --nocapture
     #[test]
@@ -314,7 +341,7 @@ mod tests {
         for app in APPS.iter().filter(|a| a.repo.is_some()) {
             let r = latest(app).unwrap();
             let file = dir.join(&r.file);
-            download(&r, &file, |_| true).unwrap();
+            download(&r, new_download(&file).unwrap(), |_| true).unwrap();
             let mut data = std::fs::read(&file).unwrap();
             let sig = if matches!(app.signed, Signed::No) { None } else { Some(signature(&r).unwrap()) };
             let ok = verify(app, &r, &data, sig.as_deref()).and_then(|()| right_version(app, &r, &file));

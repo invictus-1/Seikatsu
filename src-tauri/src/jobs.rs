@@ -134,7 +134,8 @@ fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Read
     h.state::<Hub>().remember(app.id, &release);
     let file = folder(app.id)?.join(&release.file);
     let mut last = Instant::now();
-    let got = releases::download(&release, &file, |pct| {
+    let out = releases::new_download(&file)?;
+    let got = releases::download(&release, out, |pct| {
         if last.elapsed() > Duration::from_millis(60) {
             last = Instant::now();
             tell(h, app.id, "downloading", pct, None);
