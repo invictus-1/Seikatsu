@@ -105,6 +105,9 @@ fn restore(w: &WebviewWindow) -> Option<()> {
     native.showCmd = opening(&p);
     native.flags = 0;
     if unsafe { SetWindowPlacement(hwnd.0.cast(), &native) } == 0 { return None; }
+    // SetWindowPlacement shows the window behind Tauri's back. Without show(), Tauri still counts it as hidden, and
+    // the next start's unminimize() hides it again (1.0.0: minimize, start again, the window vanished).
+    let _ = w.show();
     let _ = w.set_focus();
     Some(())
 }
