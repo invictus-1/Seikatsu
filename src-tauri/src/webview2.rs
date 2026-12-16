@@ -162,7 +162,7 @@ mod publisher {
             .custom_flags(OPEN_REPARSE_POINT | BACKUP_SEMANTICS).open(parent).ok()?;
         let md = dir.metadata().ok()?;
         if !md.is_dir() || md.file_attributes() & REPARSE_POINT != 0 { return None; }
-        let path = parent.canonicalize().ok()?.join(path.file_name()?);
+        let path = dunce::canonicalize(parent).ok()?.join(path.file_name()?);
         let file = OpenOptions::new().read(true).share_mode(1)
             .custom_flags(OPEN_REPARSE_POINT).open(&path).ok()?;
         let md = file.metadata().ok()?;
