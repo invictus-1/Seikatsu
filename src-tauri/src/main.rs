@@ -569,6 +569,10 @@ fn main() {
             // Must come first: a second start brings the open window forward instead.
             builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
                 if let Some(w) = app.get_webview_window("main") {
+                    // Starting again always helps: a window that isn't shown yet is placed and shown, and one that is
+                    // hidden or minimized comes back.
+                    placement::show(&w);
+                    let _ = w.show();
                     let _ = w.unminimize();
                     let _ = w.set_focus();
                 }
@@ -648,9 +652,13 @@ fn main() {
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(4000));
-                if let Some(w) = handle.get_webview_window("main") {
-                    if is_hub { placement::show(&w); } else { let _ = w.show(); }
-                }
+                // On the main thread, like the page's reveal: the window is placed and shown where it lives.
+                let main = handle.clone();
+                let _ = handle.run_on_main_thread(move || {
+                    if let Some(w) = main.get_webview_window("main") {
+                        if is_hub { placement::show(&w); } else { let _ = w.show(); }
+                    }
+                });
             });
             Ok(())
         })
