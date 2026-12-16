@@ -102,11 +102,17 @@ fn restore(w: &WebviewWindow) -> Option<()> {
     native.rcNormalPosition = windows_sys::Win32::Foundation::RECT {
         left: p.x, top: p.y, right: p.x + p.width, bottom: p.y + p.height,
     };
-    native.showCmd = (if p.minimized { SW_SHOWMINIMIZED } else if p.maximized { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL }) as u32;
-    native.flags = if p.minimized && p.maximized { WPF_RESTORETOMAXIMIZED } else { 0 };
+    native.showCmd = opening(&p);
+    native.flags = 0;
     if unsafe { SetWindowPlacement(hwnd.0.cast(), &native) } == 0 { return None; }
-    if !p.minimized { let _ = w.set_focus(); }
+    let _ = w.set_focus();
     Some(())
+}
+
+/// Suite rule (Chris, 2026-12-15): only a start with Windows may bring an app back minimized. Seikatsu never starts
+/// with Windows, so it always opens restored, or maximized if it was maximized before it was minimized.
+fn opening(p: &Place) -> u32 {
+    (if p.maximized { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL }) as u32
 }
 
 /// The page and its slow-start fallback share one reveal. Never unminimize on the timer.
@@ -134,6 +140,19 @@ mod tests {
         let (next, _) = main.fit(Some(&saved));
         assert!(main.contains(&next) && next.minimized && next.maximized);
         assert_eq!((next.x, next.y), (360, 120));
+    }
+
+    #[test]
+    fn a_hub_quit_while_minimized_opens_restored_or_maximized() {
+        let area = Area { name: Some("Main".into()), x: 0, y: 0, width: 1920, height: 1040, scale: 1. };
+        let mut quit = Place { screen: area.name.clone(), x: 100, y: 80, width: 1200, height: 800, minimized: true, maximized: false };
+        let (next, _) = area.fit(Some(&quit));
+        assert_eq!(opening(&next), SW_SHOWNORMAL as u32);
+        assert_eq!((next.x, next.y, next.width, next.height), (100, 80, 1200, 800));
+        quit.maximized = true;
+        assert_eq!(opening(&area.fit(Some(&quit)).0), SW_SHOWMAXIMIZED as u32);
+        quit.minimized = false;
+        assert_eq!(opening(&area.fit(Some(&quit)).0), SW_SHOWMAXIMIZED as u32);
     }
 
     #[test]
