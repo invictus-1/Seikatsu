@@ -231,3 +231,7 @@
 
 /* A new theme spreads from where you clicked */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* Ink and Paper: on an app's details the pine steps back so the small lines stay clear */
+[data-theme="suiboku"] #scene .pine { transition: opacity .3s; }
+[data-theme="suiboku"]:has(#suite[hidden]) #scene .pine { opacity: .16; }
