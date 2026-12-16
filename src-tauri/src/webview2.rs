@@ -145,8 +145,8 @@ pub(crate) mod publisher {
         }
     }
 
-    // Hold the actual directory and file through process creation. Do not follow a link
-    // substituted for either one. No writes or replacement while the file is trusted.
+    // Hold the actual file through process creation: no writes or replacement while it is trusted. The directory
+    // is opened too, without following a link put in its place, but that open alone doesn't stop a rename.
     pub(crate) struct Checked {
         pub(crate) path: PathBuf,
         pub(crate) file: File,

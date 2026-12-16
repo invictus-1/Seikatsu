@@ -268,7 +268,7 @@ mod tests {
     fn round_two_setup_lock_uses_the_same_path_and_bytes() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
         let held = publisher::lock(&path).unwrap();
-        assert_eq!(held.path, path.canonicalize().unwrap());
+        assert_eq!(held.path, dunce::canonicalize(&path).unwrap());
         let expected = std::fs::read(&path).unwrap();
         assert_eq!(read_setup(&held.file, expected.len() as u64).unwrap(), expected);
         assert!(std::fs::OpenOptions::new().write(true).open(&held.path).is_err());
