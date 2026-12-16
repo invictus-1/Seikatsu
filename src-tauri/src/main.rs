@@ -171,22 +171,32 @@ fn load<T: serde::de::DeserializeOwned + Default>(file: &str) -> T {
 
 /// Written beside the old file first, so a crash never leaves half a file.
 fn save<T: Serialize>(file: &str, value: &T) -> bool {
+    save_in(&data_dir(), file, value)
+}
+
+fn save_in<T: Serialize>(dir: &std::path::Path, file: &str, value: &T) -> bool {
     use std::io::Write;
-    let dir = data_dir();
     let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
     let fresh = dir.join(format!("{file}.{}-{nonce}.new", std::process::id()));
-    let saved = std::fs::create_dir_all(&dir)
+    let mut made = false;
+    let saved = std::fs::create_dir_all(dir)
         .and_then(|()| Ok(serde_json::to_vec_pretty(value)?))
         .and_then(|b| {
-            if !setup::real_below(&dir, &fresh) {
+            if !setup::real_below(dir, &fresh) {
                 return Err(std::io::ErrorKind::PermissionDenied.into());
             }
             let mut stream = std::fs::File::create_new(&fresh)?;
+            made = true;
             stream.write_all(&b)?;
             stream.sync_all()
         })
         .and_then(|()| std::fs::rename(&fresh, dir.join(file)));
     if let Err(e) = saved {
+        // A new name each time: without this, every failed rename (say, while an antivirus holds the file) would
+        // leave one more file behind. Only the one this save made.
+        if made {
+            let _ = std::fs::remove_file(&fresh);
+        }
         trouble::note(Problem::Save, &e);
         return false;
     }
@@ -641,6 +651,23 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A made-up folder in temp. A save that can't finish leaves no temporary file behind.
+    #[test]
+    fn a_failed_save_leaves_no_temporary_file() {
+        let dir = std::env::temp_dir().join(format!("seikatsu-save-{}-{}", std::process::id(), now()));
+        // The rename fails: a folder with something in it is where the file would go.
+        std::fs::create_dir_all(dir.join("sample.json").join("inside")).unwrap();
+        for _ in 0..3 {
+            assert!(!save_in(&dir, "sample.json", &serde_json::json!({ "theme": "royal" })));
+        }
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left, ["sample.json"]);
+        // An ordinary save still works.
+        assert!(save_in(&dir, "other.json", &serde_json::json!({ "theme": "royal" })));
+        assert!(dir.join("other.json").is_file());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     /// Made-up answers and times only: nothing is asked.
     #[test]
