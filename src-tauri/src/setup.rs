@@ -150,11 +150,10 @@ pub fn real_below(base: &Path, file: &Path) -> bool {
             .all(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir() && m.file_attributes() & REPARSE_POINT == 0))
 }
 
-// Only trust real application directories. A moved profile above our own directory
-// is fine for an ordinary user. Never follow a redirect at the app boundary.
+// Check the whole path before removal, including any moved profile.
 fn owned_folder(dir: &Path, admin: bool) -> bool {
     let check = dir.join("entry");
-    if admin { no_links(&check) } else { real_below(dir, &check) }
+    removal_root(dir) && if admin { no_links(&check) } else { real_below(dir, &check) }
 }
 
 /// Removes the list of problems from Seikatsu's data folder: its own three files and the folder, never whatever else
@@ -219,6 +218,10 @@ fn forget(data: &Path, admin: bool) -> String {
 /// Removes Seikatsu and nothing else: the apps it installed stay. Its exe goes once it has closed.
 /// The answer is what had to stay, to say at the end, or nothing.
 pub fn uninstall() -> Result<String, String> {
+    let data = crate::data_dir();
+    if !removal_root(&dir()) || !["Problems", "webview", "downloads"].iter().all(|n| removal_root(&data.join(n))) {
+        return Err("The program or data folder is linked or unreadable. Nothing was removed.".into());
+    }
     let admin = raised();
     // Before anything is gone: what stays behind a link would have no uninstaller any more.
     if !owned_folder(&dir(), admin) && !std::fs::symlink_metadata(dir()).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
@@ -292,7 +295,7 @@ mod tests {
         link(&data, &other);
         assert!(!owned_folder(&data, false));
         assert!(!owned_folder(&data, true));
-        assert!(owned_folder(&data.join("Problems"), false));
+        assert!(!owned_folder(&data.join("Problems"), false));
         assert!(!owned_folder(&data.join("Problems"), true));
         let left = forget(&data, true);
         assert!(left.contains("problems.txt") && left.contains("through a link"), "{left}");
@@ -339,5 +342,41 @@ mod tests {
         assert_eq!(m("Seikatsu-Setup-0.1.0 (1).exe", &[]), Mode::Install);
         assert_eq!(m("Seikatsu-Setup-0.1.0.exe", &["--update"]), Mode::Update);
         assert_eq!(m("Seikatsu.exe", &["--uninstall"]), Mode::Uninstall);
+    }
+}
+
+/// Check before closing the app, changing registration or removing any shortcuts.
+/// A missing leaf is normal. An unreadable or redirected ancestor is not.
+fn removal_root(root: &std::path::Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    removal_chain(root, |p| match std::fs::symlink_metadata(p) {
+        Ok(m) => m.is_dir() && m.file_attributes() & 0x400 == 0,
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    })
+}
+fn removal_chain(root: &std::path::Path, check: impl FnMut(&std::path::Path) -> bool) -> bool {
+    use std::path::{Component, Prefix};
+    root.is_absolute() && matches!(root.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_)))
+        && root.file_name().is_some()
+        && !root.to_string_lossy().split(['/', '\\']).skip(1).any(|s| s.contains(':') || s.ends_with([' ', '.']))
+        && root.ancestors().collect::<Vec<_>>().into_iter().rev().all(check)
+}
+
+#[test]
+fn both_modes_stop_before_a_linked_root() {
+    use std::path::Path;
+    let root = Path::new(r"Q:\Sample\Books\Local");
+    assert!(removal_chain(root, |_| true));
+    for denied in root.ancestors() {
+        let mut reached = false;
+        assert!(!removal_chain(root, |p| {
+            assert!(!reached);
+            reached = p == denied;
+            !reached
+        }));
+        assert!(reached);
+    }
+    for bad in [r"relative", r"Q:\Sample\..\Local", r"Q:\Sample. \Local", r"Q:\", r"\\server\share\App"] {
+        assert!(!removal_chain(Path::new(bad), |_| true));
     }
 }
