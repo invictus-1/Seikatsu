@@ -167,7 +167,7 @@ Object.assign(THEMES[0], {
 /** What the apps' names mean, as on the GitHub profile. */
 export const MEANS = {
   hizou: 'a hidden treasure', tasogare: 'twilight', doga: 'moving pictures', ongaku: 'music', kanade: 'to play music', gazou: 'image', shorui: 'documents',
-  shoko: 'the archive', katsudo: 'activity', saihai: 'taking command', zakki: 'jottings', kura: 'the storehouse', tenki: 'weather', shimatsu: 'beginning and end',
+  shoko: 'the archive', katsudo: 'activity', saihai: 'taking command', zakki: 'jottings', kura: 'the storehouse', tenki: 'weather', shimatsu: 'beginning and end', honryuu: 'a rushing stream',
 };
 
 export const theme = (id) => THEMES.find((t) => t.id === id) ?? THEMES[0];

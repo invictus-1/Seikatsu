@@ -209,7 +209,7 @@ function paintDetail() {
   else if (j?.phase === 'open') box.append(make('p', 'warn', `${a.name} is open, so it wasn't updated. Anything unsaved will still be asked about.`));
   else if (j?.phase === 'yours') box.append(make('p', 'warn', `Open the ${a.name} setup yourself. Seikatsu checked it at download. If Windows or antivirus warns you, stop.`));
   else if (a.hand && !working(a.id) && (!a.here || a.update)) {
-    const admin = ['saihai', 'shimatsu'].includes(a.id) ? ' Windows will ask for administrator approval.' : '';
+    const admin = setupApproval(a.id);
     box.append(make('p', 'warn', `You open this setup yourself because antivirus software may block automatic installs.${admin}`));
   }
   else if (!a.here && a.note) box.append(make('p', 'warn', a.note));
@@ -345,6 +345,11 @@ T.event.listen('job', async ({ payload: j }) => {
   }
 });
 
+function setupApproval(id) {
+  if (id === 'honryuu') return ' Only its optional firewall rules need an administrator.';
+  return ['saihai', 'shimatsu'].includes(id) ? ' Windows will ask for administrator approval.' : '';
+}
+
 function show(id) {
   if ($('seek').value) forget();
   shown = id;
@@ -360,7 +365,7 @@ $('grid').addEventListener('click', (e) => {
   if (!a.here && !jobs.has(id)) {
     const add = !picked.has(id);
     if (add) picked.add(id); else picked.delete(id);
-    if (add && a.hand) toast(`You open the ${a.name} setup yourself. Antivirus software may block automatic installs.` + (['saihai', 'shimatsu'].includes(id) ? ' Windows will ask for administrator approval.' : ''));
+    if (add && a.hand) toast(`You open the ${a.name} setup yourself. Antivirus software may block automatic installs.` + setupApproval(id));
     else if (add && a.note) toast(`${a.name}: ${a.note}`);
     if (add) gold.burst(e.target.closest('.tile').querySelector('.kanji'));
     return show(null);

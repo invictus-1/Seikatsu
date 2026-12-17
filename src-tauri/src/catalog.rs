@@ -165,6 +165,14 @@ pub const APPS: &[App] = &[
         note: "Windows will ask for an administrator. It is new and unsigned, so an antivirus may object.",
         ..BASE
     },
+    App {
+        id: "honryuu", kanji: "奔流", name: "Honryuu", english: "Torrent Client",
+        about: "Downloads torrents through your VPN and pauses if it drops. You can also use it without one.",
+        repo: Some("invictus-1/Honryuu"), asset: "Honryuu-Setup-", exe: "Honryuu.exe", key: "Honryuu", dirs: &[r"Programs\Honryuu"], update: &["--silent"],
+        quit: Some("--quit"), closes_itself: true, by_hand: true, least: "1.0.0", signed: Signed::Minisign(SUITE),
+        note: "Only its optional firewall rules need an administrator.",
+        ..BASE
+    },
 ];
 
 /// Seikatsu itself, for its own updates.
@@ -177,4 +185,35 @@ pub const HUB: App = App {
 
 pub fn find(id: &str) -> Option<&'static App> {
     APPS.iter().chain(std::iter::once(&HUB)).find(|a| a.id == id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As in Honryuu's own setup (installer/src/place.rs and main.rs).
+    #[test]
+    fn honryuu_is_started_by_hand_and_only_for_this_user() {
+        let a = find("honryuu").unwrap();
+        assert!(a.by_hand && !a.admin && a.closes_itself && a.settings_since.is_none());
+        assert_eq!((a.repo, a.asset, a.exe, a.key), (Some("invictus-1/Honryuu"), "Honryuu-Setup-", "Honryuu.exe", "Honryuu"));
+        assert_eq!((a.dirs, a.update, a.quit), (&[r"Programs\Honryuu"][..], &["--silent"][..], Some("--quit")));
+        assert!(matches!(a.signed, Signed::Minisign(SUITE)));
+    }
+
+    /// The setup's crest, the tiles, the brushwork and the README each have a place for every app.
+    #[test]
+    fn every_app_has_its_petal_and_pictures() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let text = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
+        assert!(text("ui/setup.js").contains(&format!("const PETALS = {};", APPS.len())));
+        let (readme, themes) = (text("README.md"), text("ui/themes.js"));
+        for a in APPS {
+            for f in [format!("ui/icons/{}.png", a.id), format!("ui/royal/{}.svg", a.id), format!("docs/apps/{}.svg", a.id)] {
+                assert!(root.join(&f).is_file(), "{f}");
+            }
+            assert!(readme.contains(&format!("docs/apps/{}.svg", a.id)), "{} isn't in the README", a.id);
+            assert!(themes.contains(&format!("{}: '", a.id)), "{} has no meaning in ui/themes.js", a.id);
+        }
+    }
 }

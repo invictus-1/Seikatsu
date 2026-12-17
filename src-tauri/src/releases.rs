@@ -331,14 +331,15 @@ mod tests {
     }
 
     /// Downloads every app's real setup and checks it, running nothing:
-    /// cargo test --release live -- --ignored --nocapture
+    /// cargo test --release live -- --ignored --nocapture (SEIKATSU_LIVE=honryuu: only that app)
     #[test]
     #[ignore]
     fn live() {
         let dir = std::env::temp_dir().join(format!("seikatsu-live-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut failed = 0;
-        for app in APPS.iter().filter(|a| a.repo.is_some()) {
+        let only = std::env::var("SEIKATSU_LIVE").ok();
+        for app in APPS.iter().filter(|a| a.repo.is_some() && only.as_deref().is_none_or(|o| o == a.id)) {
             let r = latest(app).unwrap();
             let file = dir.join(&r.file);
             download(&r, new_download(&file).unwrap(), |_| true).unwrap();
