@@ -546,6 +546,44 @@ fn setup_launch(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Seikatsu was asked to close. A start that reaches it from now on would go with it, so it's kept
+/// here, and Seikatsu opens again for it once it has closed. Asking to close anew forgets an older one.
+static CLOSING: AtomicBool = AtomicBool::new(false);
+static AGAIN: Mutex<Option<(Vec<String>, String)>> = Mutex::new(None);
+
+fn closing() {
+    *AGAIN.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    CLOSING.store(true, SeqCst);
+}
+
+fn keep_start(args: &[String], cwd: &str) {
+    if CLOSING.load(SeqCst) {
+        *AGAIN.lock().unwrap_or_else(|e| e.into_inner()) = Some((args.to_vec(), cwd.to_string()));
+    }
+}
+
+/// Takes in what is already on its way, then lets go of "Seikatsu is running": a later start opens
+/// its own Seikatsu.
+fn stop_taking_starts(app: &AppHandle) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PeekMessageW, MSG, PM_NOREMOVE};
+    let mut msg: MSG = unsafe { std::mem::zeroed() };
+    unsafe { PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE) };
+    tauri_plugin_single_instance::destroy(app);
+}
+
+fn open_again() {
+    let Some((args, cwd)) = AGAIN.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+    let Ok(exe) = std::env::current_exe() else { return };
+    let mut new = std::process::Command::new(exe);
+    new.args(args.into_iter().skip(1));
+    if std::path::Path::new(&cwd).is_dir() {
+        new.current_dir(cwd);
+    }
+    if let Ok(child) = new.spawn() {
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(child.id()) };
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = setup::mode(&args, &std::env::current_exe().unwrap_or_default());
@@ -567,7 +605,8 @@ fn main() {
     if is_hub {
         if std::env::var_os("SEIKATSU_DATA").is_none() {
             // Must come first: a second start brings the open window forward instead.
-            builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+                keep_start(&args, &cwd);
                 if let Some(w) = app.get_webview_window("main") {
                     // Starting again always helps: a window that isn't shown yet is placed and shown, and one that is
                     // hidden or minimized comes back.
@@ -668,9 +707,16 @@ fn main() {
             if is_hub && matches!(&event, tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { .. }, .. }
                 | tauri::RunEvent::ExitRequested { .. }) {
                 placement::remember(app);
+                if matches!(&event, tauri::RunEvent::WindowEvent { .. }) {
+                    closing();
+                }
             }
             if let tauri::RunEvent::Exit = event {
+                if is_hub && std::env::var_os("SEIKATSU_DATA").is_none() {
+                    stop_taking_starts(app);
+                }
                 problems::finish();
+                open_again();
             }
         });
 }
