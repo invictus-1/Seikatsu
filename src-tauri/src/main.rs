@@ -34,7 +34,7 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 const FRESH: u64 = 60 * 60;
 /// "Check now" asks again at once, but not twice within this.
 const JUST_ASKED: u64 = 60;
-/// After a check where some answer didn't come, neither a start nor a click asks again within this. Asking all 15
+/// After a check where some answer didn't come, neither a start nor a click asks again within this. Asking all 16
 /// again at once each time would use up GitHub's 60 questions in four tries, and then installing fails too.
 const RETRY: u64 = 5 * 60;
 
@@ -598,6 +598,17 @@ fn open_again() {
     }
 }
 
+/// Tries again until it works or the time is up, and then gives the last error.
+fn patiently<T, E>(most: Duration, pause: Duration, mut attempt: impl FnMut() -> Result<T, E>) -> Result<T, E> {
+    let start = std::time::Instant::now();
+    loop {
+        match attempt() {
+            Err(_) if start.elapsed() < most => std::thread::sleep(pause),
+            r => return r,
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = setup::mode(&args, &std::env::current_exe().unwrap_or_default());
@@ -683,21 +694,24 @@ fn main() {
                 _ => ("setup.html", "Seikatsu Setup", 860.0, 540.0),
             };
             let data = if is_hub { data_dir().join("webview") } else { std::env::temp_dir().join("seikatsu-setup-webview") };
-            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("{url}?theme={theme}").into()))
-                .title(title)
-                .inner_size(w, h)
-                .resizable(is_hub)
-                .maximizable(is_hub)
-                .decorations(false)
-                .shadow(true)
-                .center()
-                .visible(false)
-                .background_color(tauri::window::Color(r, g, b, 255))
-                .data_directory(data);
-            if is_hub {
-                window = window.min_inner_size(980.0, 660.0);
-            }
-            let built = window.build()?;
+            // Right after its processes were ended, WebView2 can refuse a window for some seconds.
+            let built = patiently(Duration::from_secs(30), Duration::from_millis(500), || {
+                let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("{url}?theme={theme}").into()))
+                    .title(title)
+                    .inner_size(w, h)
+                    .resizable(is_hub)
+                    .maximizable(is_hub)
+                    .decorations(false)
+                    .shadow(true)
+                    .center()
+                    .visible(false)
+                    .background_color(tauri::window::Color(r, g, b, 255))
+                    .data_directory(data.clone());
+                if is_hub {
+                    window = window.min_inner_size(980.0, 660.0);
+                }
+                window.build()
+            })?;
             if let Ok(hwnd) = built.hwnd() {
                 trouble::at_sign_out(hwnd.0);
             }
@@ -740,6 +754,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_that_is_refused_is_tried_again() {
+        let mut tries = 0;
+        let mut third = || { tries += 1; if tries < 3 { Err(tries) } else { Ok(tries) } };
+        assert_eq!(patiently(Duration::from_secs(60), Duration::ZERO, &mut third), Ok(3));
+        // Not for ever, and at least once.
+        assert_eq!(patiently(Duration::ZERO, Duration::ZERO, || Err::<(), _>("still refused")), Err("still refused"));
+    }
 
     #[test]
     fn a_start_clearly_before_the_close_stays_closed() {
