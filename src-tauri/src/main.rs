@@ -546,20 +546,30 @@ fn setup_launch(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Seikatsu was asked to close. A start that reaches it from now on would go with it, so it's kept
-/// here, and Seikatsu opens again for it once it has closed. Asking to close anew forgets an older one.
+/// Seikatsu was asked to close, and the last start that reached this copy, with its time. A start that came after the
+/// close would go with it, so Seikatsu opens again for it once it has closed.
 static CLOSING: AtomicBool = AtomicBool::new(false);
-static AGAIN: Mutex<Option<(Vec<String>, String)>> = Mutex::new(None);
+static AGAIN: Mutex<Option<(u32, Vec<String>, String)>> = Mutex::new(None);
 
+/// Whether a start came clearly before the close. The X is in the page, so the close is noted a moment after the click:
+/// a start from the last half second counts as later. The clock starts over every 49 days.
+fn came_before(start: u32, close: u32) -> bool {
+    (start.wrapping_add(500).wrapping_sub(close) as i32) < 0
+}
+
+/// When Seikatsu is busy, Windows hands it a later start before the close, so what counts is when the close was asked for.
 fn closing() {
-    *AGAIN.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let asked = unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetMessageTime() } as u32;
+    let mut again = AGAIN.lock().unwrap_or_else(|e| e.into_inner());
+    if again.as_ref().is_some_and(|(start, ..)| came_before(*start, asked)) {
+        *again = None;
+    }
     CLOSING.store(true, SeqCst);
 }
 
 fn keep_start(args: &[String], cwd: &str) {
-    if CLOSING.load(SeqCst) {
-        *AGAIN.lock().unwrap_or_else(|e| e.into_inner()) = Some((args.to_vec(), cwd.to_string()));
-    }
+    let now = unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount() };
+    *AGAIN.lock().unwrap_or_else(|e| e.into_inner()) = Some((now, args.to_vec(), cwd.to_string()));
 }
 
 /// Takes in what is already on its way, then lets go of "Seikatsu is running": a later start opens
@@ -572,7 +582,11 @@ fn stop_taking_starts(app: &AppHandle) {
 }
 
 fn open_again() {
-    let Some((args, cwd)) = AGAIN.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+    // Leaving for an update isn't a close: the setup opens the new one.
+    if !CLOSING.load(SeqCst) {
+        return;
+    }
+    let Some((_, args, cwd)) = AGAIN.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
     let Ok(exe) = std::env::current_exe() else { return };
     let mut new = std::process::Command::new(exe);
     new.args(args.into_iter().skip(1));
@@ -712,10 +726,12 @@ fn main() {
                 }
             }
             if let tauri::RunEvent::Exit = event {
+                // First, while this is still the only copy: a new one would take a mark that's left for a crash, and this
+                // one would take the new one's mark away.
+                problems::finish();
                 if is_hub && std::env::var_os("SEIKATSU_DATA").is_none() {
                     stop_taking_starts(app);
                 }
-                problems::finish();
                 open_again();
             }
         });
@@ -724,6 +740,16 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_start_clearly_before_the_close_stays_closed() {
+        assert!(came_before(1_000, 1_501));
+        assert!(!came_before(1_000, 1_500), "the X is in the page");
+        assert!(!came_before(1_001, 1_000) && !came_before(9_000, 1_000));
+        // Over the moment the clock starts again.
+        assert!(came_before(u32::MAX - 600, 3));
+        assert!(!came_before(3, u32::MAX));
+    }
 
     /// A made-up folder in temp. A save that can't finish leaves no temporary file behind.
     #[test]
