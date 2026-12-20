@@ -207,7 +207,7 @@ pub fn quietly<T>(start: impl FnOnce() -> T) -> T {
     result
 }
 
-/// Windows signs out or shuts down, and ends Seikatsu without its usual way out. Call on the main thread.
+/// Windows signs out or shuts down, and ends Seikatsu without its usual way out. Also keeps Alt from opening the window's hidden menu. Call on the main thread.
 pub fn at_sign_out(hwnd: *mut std::ffi::c_void) {
     use std::ffi::c_void;
     type SubclassProc = unsafe extern "system" fn(*mut c_void, u32, usize, isize, usize, usize) -> isize;
@@ -218,8 +218,15 @@ pub fn at_sign_out(hwnd: *mut std::ffi::c_void) {
     }
     unsafe extern "system" fn heard(hwnd: *mut c_void, msg: u32, w: usize, l: isize, _: usize, _: usize) -> isize {
         const WM_ENDSESSION: u32 = 0x16;
+        const WM_SYSCOMMAND: u32 = 0x112;
+        const SC_KEYMENU: usize = 0xF100;
         if msg == WM_ENDSESSION && w != 0 {
             problems::finish();
+        }
+        // Alt or F10 alone would open a menu nobody sees: the page then waits for it, and the next key is lost.
+        // Alt+Space, which has the space with it, still opens the one to move the window with.
+        if msg == WM_SYSCOMMAND && w & 0xFFF0 == SC_KEYMENU && l == 0 {
+            return 0;
         }
         DefSubclassProc(hwnd, msg, w, l)
     }
