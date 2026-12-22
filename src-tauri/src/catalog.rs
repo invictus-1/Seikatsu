@@ -47,11 +47,13 @@ pub struct App {
     pub signed: Signed,
     /// Nothing older is ever installed, even if GitHub should offer it again.
     pub least: &'static str,
+    /// A small tool beside the suite: it has its place under Extras and no petal in the crest.
+    pub extra: bool,
 }
 
 const BASE: App = App {
     id: "", kanji: "", name: "", english: "", about: "", repo: None, asset: "", exe: "", key: "", dirs: &[], update: &[],
-    quit: None, closes_itself: false, admin: false, by_hand: false, settings_since: None, note: "", signed: Signed::No, least: "0.0.0",
+    quit: None, closes_itself: false, admin: false, by_hand: false, settings_since: None, note: "", signed: Signed::No, least: "0.0.0", extra: false,
 };
 
 /// The suite's own signing key, for Seikatsu and the apps without one of their own.
@@ -173,6 +175,13 @@ pub const APPS: &[App] = &[
         note: "Only its optional firewall rules need an administrator.",
         ..BASE
     },
+    App {
+        id: "hikyaku", kanji: "飛脚", name: "Hikyaku", english: "File Copier",
+        about: "Copies and moves files, many at once, and reads every copy back to prove that it is right. If something interrupts it, it goes on where it was.",
+        repo: Some("invictus-1/Hikyaku"), asset: "Hikyaku-Setup-", exe: "Hikyaku.exe", key: "Hikyaku", dirs: &[r"Programs\Hikyaku"], update: &["--silent"],
+        closes_itself: true, settings_since: Some("1.0.0"), least: "1.0.0", signed: Signed::Minisign(SUITE), extra: true,
+        ..BASE
+    },
 ];
 
 /// Seikatsu itself, for its own updates.
@@ -206,7 +215,8 @@ mod tests {
     fn every_app_has_its_petal_and_pictures() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let text = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
-        assert!(text("ui/setup.js").contains(&format!("const PETALS = {};", APPS.len())));
+        let petals = APPS.iter().filter(|a| !a.extra).count();
+        assert!(text("ui/setup.js").contains(&format!("const PETALS = {petals};")));
         let (readme, themes) = (text("README.md"), text("ui/themes.js"));
         for a in APPS {
             for f in [format!("ui/icons/{}.png", a.id), format!("ui/royal/{}.svg", a.id), format!("docs/apps/{}.svg", a.id)] {

@@ -168,6 +168,7 @@ Object.assign(THEMES[0], {
 export const MEANS = {
   hizou: 'a hidden treasure', tasogare: 'twilight', doga: 'moving pictures', ongaku: 'music', kanade: 'to play music', gazou: 'image', shorui: 'documents',
   shoko: 'the archive', katsudo: 'activity', saihai: 'taking command', zakki: 'jottings', kura: 'the storehouse', tenki: 'weather', shimatsu: 'beginning and end', honryuu: 'a rushing stream',
+  hikyaku: 'flying feet',
 };
 
 export const theme = (id) => THEMES.find((t) => t.id === id) ?? THEMES[0];

@@ -239,6 +239,8 @@ struct Card {
     note: &'static str,
     /// The person starts its setup.
     hand: bool,
+    /// It has its place under Extras.
+    extra: bool,
     repo: Option<&'static str>,
     installed: Option<String>,
     here: bool,
@@ -273,6 +275,7 @@ fn card(hub: &Hub, app: &'static App) -> Card {
         about: app.about,
         note: app.note,
         hand: app.by_hand,
+        extra: app.extra,
         repo: app.repo,
         here: found.is_some(),
         removable: found.as_ref().is_some_and(|f| f.uninstall.is_some()),

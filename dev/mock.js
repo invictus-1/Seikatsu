@@ -3,7 +3,7 @@
 const q = new URLSearchParams(location.search);
 const rust = await (await fetch('/src-tauri/src/catalog.rs')).text();
 const apps = [...rust.split('pub const APPS')[1].split('pub const HUB')[0].matchAll(/App \{\s+id: "(\w+)", kanji: "([^"]+)", name: "([^"]+)", english: "([^"]+)",\s+about: "([^"]+)",([\s\S]*?)\.\.BASE/g)].map(([, id, kanji, name, english, about, rest]) => ({
-  id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '', hand: /by_hand: true/.test(rest),
+  id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '', hand: /by_hand: true/.test(rest), extra: /extra: true/.test(rest),
 }));
 const here = q.has('fresh') ? [] : q.has('all') ? apps.map((a) => a.id) : ['hizou', 'doga', 'ongaku', 'gazou', 'shorui', 'katsudo', 'tasogare', 'zakki'];
 const old = q.has('fresh') || q.has('all') ? [] : ['ongaku', 'katsudo'];

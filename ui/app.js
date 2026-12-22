@@ -16,6 +16,7 @@ const make = (tag, cls, text) => Object.assign(document.createElement(tag), { cl
 
 let view = { apps: [], prefs: {} };
 let shown = null; // the app whose page is open
+let tray = 'apps'; // or 'extras', the small tools beside the suite
 let checking = false;
 let found = null; // {words, notes} or {words, error} while Zakki's notes are searched
 const picked = new Set(); // to install
@@ -28,6 +29,8 @@ const yours = () => view.apps.filter((a) => jobs.get(a.id)?.phase === 'yours'); 
 const updates = () => view.apps.filter((a) => a.update && jobs.get(a.id)?.phase !== 'yours');
 // The last check had every answer and every version could be compared: only then is "up to date" true.
 const current = () => !!view.complete && !view.apps.some((a) => a.here && (!a.installed || !a.latest));
+const suite = () => view.apps.filter((a) => !a.extra);
+const onTray = () => view.apps.filter((a) => !!a.extra === (tray === 'extras'));
 const mb = (n) => (n ? `${Math.max(1, Math.round(n / 1048576))} MB` : '');
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -77,8 +80,8 @@ function paintTile(a) {
 
 function buildGrid() {
   const have = [...document.querySelectorAll('.tile')].map((t) => t.dataset.id).join();
-  if (have === view.apps.map((a) => a.id).join()) return;
-  $('grid').replaceChildren(...view.apps.map((a, i) => {
+  if (have === onTray().map((a) => a.id).join()) return;
+  $('grid').replaceChildren(...onTray().map((a, i) => {
     const t = make('button', 'tile');
     t.dataset.id = a.id;
     t.style.setProperty('--i', i);
@@ -99,15 +102,17 @@ function fillRow() {
   const tiles = [...document.querySelectorAll('.tile')], n = tiles.length, c = innerWidth >= 1500 ? 4 : 3;
   $('grid').style.gridTemplateColumns = '';
   tiles.forEach((t) => { t.style.gridColumn = ''; });
+  $('grid').classList.toggle('few', n < c);
   if (now().hang && n) return hangRows(tiles);
-  const holes = (c - (n % c)) % c;
+  const holes = n < c ? 0 : (c - (n % c)) % c;
   tiles.forEach((t, i) => t.classList.toggle('wide', [0, n - 1, n - 2].slice(0, holes).includes(i)));
 }
 /** Scrolls keep their shape, so they go in as many rows as make them largest, with the longer rows in the middle. */
 function hangRows(tiles) {
-  const n = tiles.length, W = $('grid').clientWidth - 30, H = $('grid').clientHeight - 18;
-  const wide = (rows) => Math.min(W / Math.ceil(n / rows) - 8, (H / rows - 8) / 1.4634);
-  const rows = [1, 2, 3, 4, 5].reduce((a, b) => (wide(b) > wide(a) ? b : a)), most = Math.ceil(n / rows);
+  // One or two alone would be as tall as the window, so they get the size of three.
+  const n = tiles.length, room = Math.max(n, 3), W = $('grid').clientWidth - 30, H = $('grid').clientHeight - 18;
+  const wide = (rows) => Math.min(W / Math.ceil(room / rows) - 8, (H / rows - 8) / 1.4634);
+  const rows = [1, 2, 3, 4, 5].reduce((a, b) => (wide(b) > wide(a) ? b : a)), most = Math.ceil(room / rows);
   const middle = [...Array(rows).keys()].sort((a, b) => Math.abs(a - (rows - 1) / 2) - Math.abs(b - (rows - 1) / 2)).slice(0, n % rows);
   $('grid').style.gridTemplateColumns = `repeat(${most * 2}, minmax(0, 1fr))`;
   $('grid').style.setProperty('--wide', `${Math.floor(wide(rows))}px`);
@@ -120,10 +125,10 @@ addEventListener('resize', fillRow);
 
 function paintSuite() {
   const run = view.apps.filter((a) => working(a.id));
-  const up = updates(), have = view.apps.filter((a) => a.here).length;
+  const up = updates(), here = onTray(), have = here.filter((a) => a.here).length, extras = tray === 'extras';
   // Drawn again only for a change, so its own movement isn't cut short.
-  const kinds = view.apps.map((a) => (a.update ? 'update' : a.here ? 'have' : '')), key = [now().id, ...kinds].join();
-  if ($('crest').dataset.key !== key) $('crest').innerHTML = crest(kinds, now(), view.apps.map((a) => a.kanji));
+  const kinds = suite().map((a) => (a.update ? 'update' : a.here ? 'have' : '')), key = [now().id, ...kinds].join();
+  if ($('crest').dataset.key !== key) $('crest').innerHTML = crest(kinds, now(), suite().map((a) => a.kanji));
   $('crest').dataset.key = key;
   $('crest').classList.toggle('checking', checking);
   const act = $('main-act');
@@ -153,13 +158,18 @@ function paintSuite() {
     head = `${plural(list.length, 'setup')} for you`;
     sub = `Double-click ${list.length === 1 ? 'it' : 'them one by one'} in the folder: ${list.map((a) => a.name).join(', ')}.`;
     act.textContent = 'Show the folder';
-  } else if (have === view.apps.length) {
+  } else if (extras) {
+    head = 'Extras';
+    sub = 'Small tools beside the suite. More will join them.';
+    act.hidden = have === here.length;
+    act.textContent = have || here.length > 1 ? 'Select the rest' : `Select ${here[0]?.name}`;
+  } else if (have === here.length) {
     head = 'The set is complete';
     sub = !checking && current() ? `All ${have} apps are here and up to date.` : `All ${have} apps are installed.`;
     act.hidden = true;
   } else {
     head = !have ? 'Choose your apps' : !checking && current() ? 'Everything is up to date' : 'Your apps';
-    sub = have ? `${have} of ${view.apps.length} apps are here. Pick more from the tray.` : 'Pick any you like from the tray, or take the whole set.';
+    sub = have ? `${have} of ${here.length} apps are here. Pick more from the tray.` : 'Pick any you like from the tray, or take the whole set.';
     act.textContent = have ? 'Select the rest' : 'Select all';
   }
   $('headline').textContent = head;
@@ -167,8 +177,14 @@ function paintSuite() {
   $('check').textContent = checking ? 'Checking' : view.hubUpdate ? `Update Seikatsu to ${view.hubUpdate}` : 'Check for updates';
   $('check').disabled = checking;
   $('check').hidden = run.length > 0;
+  for (const b of $('trays').children) {
+    const on = b.dataset.tray === tray;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+    b.classList.toggle('news', !on && up.some((a) => !!a.extra === (b.dataset.tray === 'extras')));
+  }
+  $('trays').hidden = !view.apps.some((a) => a.extra);
 }
-
 /** Release notes as plain text, without their markdown marks. */
 const plain = (md) => md.replace(/\r/g, '').replace(/<[^>]+>/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^#+\s*/gm, '').replace(/^\s*[-*]\s+/gm, '• ').replace(/[*_`]{1,3}([^*_`\n]+)[*_`]{1,3}/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
 
@@ -391,7 +407,7 @@ for (const [type, on] of [['pointerover', true], ['pointerout', false]]) {
     const t = e.target.closest('.tile');
     if (!t) return;
     if (!on && !t.contains(e.relatedTarget)) { t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg'); }
-    const i = view.apps.findIndex((a) => a.id === t.dataset.id);
+    const i = suite().findIndex((a) => a.id === t.dataset.id);
     $('crest').querySelector(`[data-i="${i}"]`)?.classList.toggle('lit', on);
   });
 }
@@ -427,11 +443,25 @@ $('main-act').addEventListener('click', () => {
   if (picked.size) return get([...picked]);
   if (updates().length) return get(updates().map((a) => a.id));
   if (yours().length) return attempt(call('show_setups'));
-  for (const a of view.apps) if (!a.here) picked.add(a.id);
+  for (const a of onTray()) if (!a.here) picked.add(a.id);
   paint();
 });
 $('check').addEventListener('click', () => (view.hubUpdate ? attempt(call('start', { ids: ['seikatsu'] })) : check(true)));
 $('crest').addEventListener('click', () => check(true));
+
+function pull(name) {
+  if (tray === name) return;
+  tray = name;
+  $('grid').setAttribute('aria-label', name === 'extras' ? 'Extras' : 'Apps');
+  show(null);
+}
+$('trays').addEventListener('click', (e) => e.target.dataset.tray && pull(e.target.dataset.tray));
+$('trays').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  pull(tray === 'apps' ? 'extras' : 'apps');
+  $('trays').querySelector('[aria-selected="true"]').focus();
+});
 
 /** The apps take turns under the crest, each with what its name means. */
 let voice = 0;
@@ -563,7 +593,7 @@ view = await call('view');
 wear(view.prefs.theme, gold);
 applyPrefs();
 if (view.prefs.opening && view.prefs.motion && !still()) {
-  const done = open(crest(view.apps.map(() => 'have'), now(), view.apps.map((a) => a.kanji)), '420ms');
+  const done = open(crest(suite().map(() => 'have'), now(), suite().map((a) => a.kanji)), '420ms');
   setTimeout(() => document.documentElement.style.removeProperty('--wait'), 2500);
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, done, { once: true });
 }

@@ -18,6 +18,10 @@
 
 <header class="bar" data-tauri-drag-region>
   <span class="bar-name" data-tauri-drag-region><b>生活</b> Seikatsu</span>
+  <div id="trays" role="tablist" aria-label="Which apps to show">
+    <button role="tab" class="bar-text" data-tray="apps" aria-controls="grid" aria-selected="true">Apps</button>
+    <button role="tab" class="bar-text" data-tray="extras" aria-controls="grid" aria-selected="false" tabindex="-1">Extras</button>
+  </div>
   <button id="prefs-open" class="bar-text" aria-haspopup="dialog">Preferences</button>
   <div class="bar-win">
     <button id="win-min" aria-label="Minimize"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button>
@@ -41,7 +45,7 @@
     <div id="found" hidden></div>
     <input id="seek" type="search" hidden placeholder="Search your Zakki notes" aria-label="Search your Zakki notes" maxlength="200" spellcheck="false" autocomplete="off">
   </section>
-  <section id="grid" aria-label="Apps"></section>
+  <section id="grid" role="tabpanel" aria-label="Apps"></section>
 </main>
 
 <div id="crashed" role="alert" hidden>

@@ -22,13 +22,14 @@ test('clearing a query also removes the old note previews', () => {
 });
 
 test('only a complete check says everything is up to date', () => {
-  const state = app.match(/^const current = .*$/m)[0] + '\n' + app.slice(app.indexOf('function paintSuite()'), app.indexOf('/** Release notes'));
-  const render = ({ complete, latest = '1.0.0', checking = false, more = false }) => {
-    const nodes = { crest: { dataset: {}, classList: { toggle() {} } } };
+  const state = [/^const current = .*$/m, /^const suite = .*$/m, /^const onTray = .*$/m].map((l) => app.match(l)[0]).join('\n') + '\n' + app.slice(app.indexOf('function paintSuite()'), app.indexOf('/** Release notes'));
+  const render = ({ complete, latest = '1.0.0', checking = false, more = false, tray = 'apps' }) => {
+    const nodes = { crest: { dataset: {}, classList: { toggle() {} } }, trays: { children: [] } };
     const apps = [{ id: 'demo', here: true, installed: '1.0.0', latest }];
     if (more) apps.push({ id: 'other', here: false, installed: null, latest: '2.0.0' });
+    apps.push({ id: 'small', extra: true, name: 'Small', here: false, installed: null, latest: '1.0.0' });
     runInNewContext(state + '\npaintSuite();', {
-      $: id => nodes[id] ??= {}, checking, crest() {}, now: () => ({ id: 'royal' }),
+      $: id => nodes[id] ??= {}, checking, tray, crest() {}, now: () => ({ id: 'royal' }),
       picked: new Set(), updates: () => [], yours: () => [], working: () => false,
       view: { asked: 1, complete, apps },
     });
@@ -37,6 +38,8 @@ test('only a complete check says everything is up to date', () => {
   // Every answer came and every version matched: it is true, so it is said.
   assert.match(render({ complete: true }), /here and up to date/);
   assert.match(render({ complete: true, more: true }), /^Everything is up to date/);
+  // A small tool that isn't here doesn't make the suite incomplete, and has its own words.
+  assert.match(render({ complete: true, tray: 'extras' }), /^Extras/);
   // Still checking, an incomplete check, or a version that couldn't be compared: neutral words.
   for (const s of [render({ complete: true, checking: true }), render({ complete: false }), render({ complete: true, latest: null }),
                    render({ complete: false, more: true }), render({ complete: true, checking: true, more: true }), render({})]) {

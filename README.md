@@ -41,6 +41,14 @@ Every app has its own page, with its own download and a place to report problems
 
 </div>
 
+**Extras** are small tools beside the suite, with a tab of their own in Seikatsu:
+
+<div align="center">
+
+<a href="https://github.com/invictus-1/Hikyaku"><img src="docs/apps/hikyaku.svg" width="32%" alt="Hikyaku: File Copier"></a>
+
+</div>
+
 ## Install
 
 1. Download `Seikatsu-Setup` from the [latest release](https://github.com/invictus-1/Seikatsu/releases/latest) and run it.
