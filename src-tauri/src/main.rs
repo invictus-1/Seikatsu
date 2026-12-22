@@ -639,6 +639,7 @@ fn main() {
                     // Starting again always helps: a window that isn't shown yet is placed and shown, and one that is
                     // hidden or minimized comes back.
                     placement::show(&w);
+                    placement::unhide(&w);
                     let _ = w.show();
                     let _ = w.unminimize();
                     let _ = w.set_focus();

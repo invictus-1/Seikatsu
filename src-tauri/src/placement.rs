@@ -130,6 +130,13 @@ pub fn show(w: &WebviewWindow) {
     }
 }
 
+/// Another program can hide the window behind Tauri's back. Tauri still counts it as shown then, and its show() does nothing.
+pub fn unhide(w: &WebviewWindow) {
+    if let Ok(h) = w.hwnd() {
+        unsafe { if IsWindowVisible(h.0.cast()) == 0 { ShowWindow(h.0.cast(), SW_SHOW); } }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
