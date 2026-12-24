@@ -521,6 +521,8 @@ struct SetupInfo {
     mode: setup::Mode,
     version: &'static str,
     existing: bool,
+    /// The installed version, when it is newer than this setup's.
+    newer: Option<String>,
     desktop: bool,
     theme: String,
     dir: String,
@@ -529,7 +531,7 @@ struct SetupInfo {
 #[tauri::command]
 fn setup_info(hub: State<Hub>, mode: State<setup::Mode>) -> SetupInfo {
     let existing = setup::existing();
-    SetupInfo { mode: *mode, version: env!("CARGO_PKG_VERSION"), existing, desktop: !existing || setup::has_desktop_link(), theme: hub.prefs.lock().unwrap().theme.clone(), dir: setup::dir().display().to_string() }
+    SetupInfo { mode: *mode, version: env!("CARGO_PKG_VERSION"), existing, newer: setup::newer(), desktop: !existing || setup::has_desktop_link(), theme: hub.prefs.lock().unwrap().theme.clone(), dir: setup::dir().display().to_string() }
 }
 
 #[tauri::command(async)]

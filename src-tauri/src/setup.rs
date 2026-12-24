@@ -69,6 +69,15 @@ pub fn existing() -> bool {
     dir().join(EXE).is_file()
 }
 
+/// The installed version, if this setup would replace it with an older one.
+pub fn newer() -> Option<String> {
+    newer_than_this(&dir().join(EXE))
+}
+
+fn newer_than_this(exe: &Path) -> Option<String> {
+    installed::file_version(exe).filter(|v| crate::releases::newer(v, env!("CARGO_PKG_VERSION")))
+}
+
 pub fn has_desktop_link() -> bool {
     desktop_link().exists()
 }
@@ -118,6 +127,9 @@ fn proven(me: &Path, copy: &Path) -> std::io::Result<()> {
 
 fn install_from(me: &Path, dir: &Path, start: &Path, desk: &Path, desktop: bool, register: impl FnOnce(&Path, &Path) -> std::io::Result<()>) -> Result<String, String> {
     let (exe, fresh) = (dir.join(EXE), dir.join("Seikatsu.new"));
+    if let Some(there) = newer_than_this(&exe) {
+        return Err(format!("Seikatsu {there} is installed already, which is newer than this {}. Nothing was changed.", env!("CARGO_PKG_VERSION")));
+    }
     std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't make {}. {e}", dir.display()))?;
     std::fs::copy(me, &fresh).map(|_| ()).and_then(|()| proven(me, &fresh)).map_err(|e| {
         let _ = std::fs::remove_file(&fresh);
@@ -356,6 +368,25 @@ mod tests {
         let half = root.join("half");
         fs::write(&half, b"the new").unwrap();
         assert!(proven(&me, &half).is_err() && proven(&me, &dir.join(EXE)).is_ok());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A program of Windows' own stands in for a newer Seikatsu: its version is 10 or more.
+    #[test]
+    fn an_older_setup_leaves_a_newer_seikatsu_alone() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("seikatsu-older-{}-{}", std::process::id(), crate::now()));
+        let (me, dir) = (root.join("setup.exe"), root.join("Seikatsu"));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&me, b"the older one").unwrap();
+        let there = Path::new(&std::env::var_os("SystemRoot").unwrap()).join("System32").join("where.exe");
+        fs::copy(&there, dir.join(EXE)).unwrap();
+        let said = install_from(&me, &dir, &root.join("start.lnk"), &root.join("desk.lnk"), true, |_, _| panic!("registered")).unwrap_err();
+        assert!(said.contains("newer"), "{said}");
+        assert!(fs::read(dir.join(EXE)).unwrap() == fs::read(there).unwrap() && !root.join("start.lnk").exists());
+        // One without a version, damaged say, is replaced.
+        fs::write(dir.join(EXE), b"damaged").unwrap();
+        assert!(install_from(&me, &dir, &root.join("start.lnk"), &root.join("desk.lnk"), true, |_, _| Ok(())).is_ok());
         fs::remove_dir_all(root).unwrap();
     }
 

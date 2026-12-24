@@ -59,6 +59,16 @@ test('a failed setup restores choices and a way to cancel removal', async () => 
   }
 });
 
+test('an older setup offers no button', () => {
+  const s = source('ui/setup.js'), start = s.indexOf("if (removing) say('Remove Seikatsu?'");
+  for (const [newer, button] of [[null, 'Update'], ['9.0.0', undefined]]) {
+    const nodes = {}, said = [];
+    runInNewContext(s.slice(start, s.indexOf('async function go()')), { $: id => nodes[id] ??= {}, say: (...a) => said.push(a), removing: false, info: { existing: true, newer, version: '1.0.0' } });
+    assert.equal(said.length, 1);
+    assert.equal(said[0][2], button);
+  }
+});
+
 test('the setup says what could not be done although Seikatsu is in place', async () => {
   const s = source('ui/setup.js');
   for (const left of ['', 'No shortcut on the desktop.']) {

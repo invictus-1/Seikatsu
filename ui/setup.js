@@ -40,7 +40,10 @@ $('no').hidden = !removing;
 // A long path breaks between folders, not inside a name.
 if (!removing) $('where').append(...info.dir.split(/(?<=\\)/).flatMap((f) => [f, document.createElement('wbr')]));
 if (removing) say('Remove Seikatsu?', 'Your apps stay installed, with everything in them.', 'Remove');
-else if (info.existing) say('Update Seikatsu', 'Your apps and preferences stay as they are.', 'Update');
+else if (info.newer) {
+  $('desk').hidden = true;
+  say('Yours is newer', `Seikatsu ${info.newer} is installed already. This setup has the older ${info.version}, so there is nothing to do.`);
+} else if (info.existing) say('Update Seikatsu', 'Your apps and preferences stay as they are.', 'Update');
 else say('Seikatsu', 'Every app in the suite, installed and kept up to date from one place.', 'Install');
 
 async function go() {
@@ -73,9 +76,9 @@ $('no').addEventListener('click', () => win.close());
 $('win-close').addEventListener('click', () => { if (!busy) win.close(); });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
-if (move && info.mode !== 'update') open(crest(Array(PETALS).fill('have')), '460ms');
+if (move && info.mode !== 'update' && !info.newer) open(crest(Array(PETALS).fill('have')), '460ms');
 document.documentElement.classList.add('ready');
 await document.fonts.ready;
 await win.show();
 // Started by Seikatsu itself: update, then open the new version.
-if (info.mode === 'update') { await go(); if (step === 'done') { await wait(500); go(); } }
+if (info.mode === 'update' && !info.newer) { await go(); if (step === 'done') { await wait(500); go(); } }

@@ -38,7 +38,7 @@ const api = {
     q.delete('unreadable');
     Object.assign(prefs, { checkOnOpen: true, opening: true, motion: true, quietArt: false, theme: 'royal' });
   },
-  setup_info: () => ({ mode: q.get('mode') ?? 'install', version: '0.1.0', existing: q.has('existing'), desktop: true, theme: prefs.theme, dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Seikatsu' }),
+  setup_info: () => ({ mode: q.get('mode') ?? 'install', version: '0.1.0', existing: q.has('existing'), newer: q.get('newer'), desktop: true, theme: prefs.theme, dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Seikatsu' }),
   setup_run: async () => { await wait(500); return q.get('left') ?? ''; },
   problem_log: () => log, clear_problems: () => { Object.assign(log, { list: [], report: '' }); return true; }, record_problems: ({ on }) => { Object.assign(log, { on, list: [], report: '' }); return true; },
   ended_badly: () => q.has('crashed'), page_problem: () => {},
