@@ -67,6 +67,11 @@ test("Seikatsu's own update shows how far it is, and nothing else begins meanwhi
   context.jobs.set('demo', { phase: 'installing' });
   assert.equal(said('ready', 1)[0], 'Seikatsu updates next');
   assert.equal(nodes.check.hidden, false);
+  // A setup that takes long says so.
+  assert.equal(nodes.subline.textContent, 'This takes a moment.');
+  context.jobs.set('demo', { phase: 'installing', error: 'This takes longer than usual.' });
+  context.paintSuite();
+  assert.equal(nodes.subline.textContent, 'This takes longer than usual.');
   busy = false;
   assert.deepEqual(said('failed', 1, 'No.'), ['Update Seikatsu to 2.0.0', false, false]);
   assert.equal(calls[1], 'No.');

@@ -36,6 +36,8 @@ pub struct App {
     pub quit: Option<&'static str>,
     /// Its setup closes the app by itself.
     pub closes_itself: bool,
+    /// What its quiet setup ends with when the app was asked to close and stays open.
+    pub still_open: Option<i32>,
     pub admin: bool,
     /// The person starts its setup. These apps start with Windows, count keys or need an administrator, and an antivirus
     /// that objects to one setup removes everything else that the same program has started.
@@ -53,7 +55,7 @@ pub struct App {
 
 const BASE: App = App {
     id: "", kanji: "", name: "", english: "", about: "", repo: None, asset: "", exe: "", key: "", dirs: &[], update: &[],
-    quit: None, closes_itself: false, admin: false, by_hand: false, settings_since: None, note: "", signed: Signed::No, least: "0.0.0", extra: false,
+    quit: None, closes_itself: false, still_open: None, admin: false, by_hand: false, settings_since: None, note: "", signed: Signed::No, least: "0.0.0", extra: false,
 };
 
 /// The suite's own signing key, for Seikatsu and the apps without one of their own.
@@ -179,7 +181,7 @@ pub const APPS: &[App] = &[
         id: "hikyaku", kanji: "飛脚", name: "Hikyaku", english: "File Copier",
         about: "Copies and moves files, many at once, and reads every copy back to prove that it is right. If something interrupts it, it goes on where it was.",
         repo: Some("invictus-1/Hikyaku"), asset: "Hikyaku-Setup-", exe: "Hikyaku.exe", key: "Hikyaku", dirs: &[r"Programs\Hikyaku"], update: &["--silent"],
-        closes_itself: true, settings_since: Some("1.0.0"), least: "1.0.0", signed: Signed::Minisign(SUITE), extra: true,
+        closes_itself: true, still_open: Some(2), settings_since: Some("1.0.0"), least: "1.0.0", signed: Signed::Minisign(SUITE), extra: true,
         ..BASE
     },
 ];

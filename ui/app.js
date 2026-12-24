@@ -139,7 +139,7 @@ function paintSuite() {
   if (run.length) {
     const now = run.find((a) => jobs.get(a.id).phase === 'installing');
     head = now ? `${now.here ? 'Updating' : 'Installing'} ${now.name}` : `Fetching ${plural(run.length, 'app')}`;
-    sub = now ? (now.here ? 'This takes a moment.' : `Follow ${now.name}'s setup. The next one starts when it closes.`) : 'Every download is checked before it runs.';
+    sub = now ? (now.here ? jobs.get(now.id).error ?? 'This takes a moment.' : `Follow ${now.name}'s setup. The next one starts when it closes.`) : 'Every download is checked before it runs.';
     act.textContent = `${run.length} to go`;
   } else if (picked.size) {
     const size = view.apps.filter((a) => picked.has(a.id)).reduce((n, a) => n + a.size, 0);
@@ -351,7 +351,7 @@ T.event.listen('job', async ({ payload: j }) => {
   if (!a) return;
   if (['done', 'skipped', 'cancelled'].includes(j.phase)) jobs.delete(j.id);
   else jobs.set(j.id, j);
-  if (j.phase === was) { // only the gold has moved
+  if (j.phase === was && !j.error) { // only the gold has moved
     paintTile(a);
     const facts = shown === a.id && $('detail').querySelector('.small');
     if (facts) facts.textContent = [a.here && a.installed && `Version ${a.installed}`, state(a)].filter(Boolean).join(', ');

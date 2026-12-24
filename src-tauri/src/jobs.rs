@@ -370,7 +370,11 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
         std::thread::sleep(Duration::from_secs(5));
         return Ok("done");
     }
-    let code = quietly(|| setup.spawn()).and_then(|mut s| s.wait()).map_err(unstarted)?;
+    let mut program = quietly(|| setup.spawn()).map_err(unstarted)?;
+    let quiet = before.is_some() && !r.app.update.is_empty();
+    let code = wait_for(&mut program, Duration::from_secs(300), || if quiet {
+        tell(h, r.app.id, "installing", 1.0, Some("This takes longer than usual. The setup may be waiting for something, or an antivirus is looking at it. It goes on by itself.".into()));
+    }).map_err(unstarted)?;
     // Some setups finish in a second process, so give the new version a moment to appear.
     for _ in 0..if code.success() { 32 } else { 4 } {
         match hub.find(r.app).map(|f| f.version) {
@@ -379,11 +383,50 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
             _ => std::thread::sleep(Duration::from_millis(250)),
         }
     }
-    // A window the person closed is not an error. A quiet setup that failed is.
-    if before.is_some() && !r.app.update.is_empty() && !code.success() {
-        return Err(Fault::new(Problem::SetupEnd, Detail::None, "The setup couldn't finish. Try again, or get it from the app's GitHub page."));
+    let taken = std::fs::symlink_metadata(&held.path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    unchanged(r.app, quiet, code.code(), taken, hub.find(r.app).map(|f| f.version.unwrap_or_default()))
+}
+
+/// Waits for a setup as long as it takes, and says so once when that is long. It is never ended: that could leave the
+/// app half replaced.
+fn wait_for(program: &mut std::process::Child, long: Duration, mut say: impl FnMut()) -> std::io::Result<std::process::ExitStatus> {
+    let (start, mut said) = (Instant::now(), false);
+    loop {
+        if let Some(status) = program.try_wait()? {
+            return Ok(status);
+        }
+        if !said && start.elapsed() >= long {
+            said = true;
+            say();
+        }
+        std::thread::sleep(Duration::from_millis(50));
     }
-    Ok("skipped")
+}
+
+/// A setup ended, and the new version isn't there. `now`: the version that is, if the app is there at all.
+fn unchanged(app: &App, quiet: bool, code: Option<i32>, taken: bool, now: Option<String>) -> Result<&'static str, Fault> {
+    let is = match now {
+        Some(v) if v.is_empty() => format!("{} is still there", app.name),
+        Some(v) => format!("{} is still at version {v}", app.name),
+        None => format!("{} isn't installed now", app.name),
+    };
+    if taken {
+        // Checked and held until just now, and Seikatsu itself hasn't removed it yet.
+        return Err(Fault::new(Problem::Blocked, Detail::None, format!("Your antivirus took this setup away while it ran, so Seikatsu didn't start any others. {is}. \
+            Your antivirus can tell you what it found. Try again later, or ask on the app's GitHub page.")));
+    }
+    // A window the person closed is not an error. A quiet setup that changed nothing is.
+    if !quiet {
+        return Ok("skipped");
+    }
+    if code.is_some() && code == app.still_open {
+        return Ok("open");
+    }
+    Err(Fault::new(Problem::SetupEnd, Detail::None, if code == Some(0) {
+        format!("The setup ended, but {is}. If that doesn't change in a moment, try again.")
+    } else {
+        format!("The setup couldn't finish. {is}. Try again, or get it from the app's GitHub page.")
+    }))
 }
 
 #[cfg(test)]
@@ -455,6 +498,36 @@ mod tests {
         // Once it is over, everything goes on as before.
         q.cancel(|i| i == "seikatsu");
         assert_eq!(q.begin([app("doga")].into_iter()).0.len(), 1);
+    }
+
+    #[test]
+    fn a_setup_that_changed_nothing_is_told_as_it_was() {
+        let (kura, hikyaku) = (catalog::find("kura").unwrap(), catalog::find("hikyaku").unwrap());
+        let v = || Some("1.2.0".to_string());
+        // Hikyaku is copying and stays open: that is no failure.
+        assert_eq!(unchanged(hikyaku, true, Some(2), false, v()), Ok("open"));
+        assert!(unchanged(kura, true, Some(2), false, v()).unwrap_err().text().contains("couldn't finish"));
+        // It says that all went well, but the version is the old one.
+        let e = unchanged(kura, true, Some(0), false, v()).unwrap_err();
+        assert!(e.is(Problem::SetupEnd) && e.text().contains("Kura is still at version 1.2.0"), "{}", e.text());
+        // A setup with a window that the person closed.
+        assert_eq!(unchanged(kura, false, Some(0), false, None), Ok("skipped"));
+        assert_eq!(unchanged(kura, false, Some(1), false, None), Ok("skipped"));
+        // The file is gone although it was held.
+        for (now, said) in [(v(), "still at version 1.2.0"), (None, "isn't installed now")] {
+            let e = unchanged(kura, true, Some(1), true, now).unwrap_err();
+            assert!(e.is(Problem::Blocked) && e.text().contains(said), "{}", e.text());
+        }
+    }
+
+    #[test]
+    fn a_setup_that_takes_long_is_said_once_and_never_ended() {
+        let run = || Command::new("ping").args(["-n", "2", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        let mut said = 0;
+        assert!(wait_for(&mut run(), Duration::ZERO, || said += 1).unwrap().success());
+        assert_eq!(said, 1);
+        assert!(wait_for(&mut run(), Duration::from_secs(600), || said += 1).unwrap().success());
+        assert_eq!(said, 1);
     }
 
     #[test]
