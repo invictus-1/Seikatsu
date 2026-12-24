@@ -8,6 +8,7 @@
 use std::ffi::c_void;
 use std::path::Path;
 use std::process::Command;
+use crate::words::tr;
 
 /// Microsoft's small WebView2 installer. It installs for this user and needs no administrator.
 const BOOTSTRAPPER: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
@@ -27,7 +28,7 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 pub fn normal_start() {
-    let message = wide("Close this window and open Seikatsu normally, without Run as administrator. This also applies to setup and removal.");
+    let message = wide(tr("Close this window and open Seikatsu normally, without Run as administrator. This also applies to setup and removal."));
     unsafe { MessageBoxW(std::ptr::null_mut(), message.as_ptr(), wide("Seikatsu").as_ptr(), 0x40) };
 }
 
@@ -73,13 +74,13 @@ pub fn ensure(title: &str, quiet: bool) -> bool {
     }
     let say = |text: &str, kind: u32| unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide(title).as_ptr(), kind) };
     // OK and Cancel, with the information icon
-    if say("This PC is missing Microsoft WebView2, which draws the window.\n\nGet it from Microsoft now? It is free and takes about a minute.", 0x41) != 1 {
+    if say(tr("This PC is missing Microsoft WebView2, which draws the window.\n\nGet it from Microsoft now? It is free and takes about a minute."), 0x41) != 1 {
         return false;
     }
     if fetch_and_run(false) {
         return true;
     }
-    say("WebView2 couldn't be installed. Check your internet connection, then run this setup again.", 0x30);
+    say(tr("WebView2 couldn't be installed. Check your internet connection, then run this setup again."), 0x30);
     false
 }
 

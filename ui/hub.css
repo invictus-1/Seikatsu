@@ -129,6 +129,10 @@ dialog h2 { font-size: 24px; margin-bottom: 12px; }
 .swatch .crest { width: 68px; height: 68px; }
 .swatch span { font-size: 13px; font-weight: 500; line-height: 1.2; }
 .swatch .name-ja { position: absolute; left: 7px; top: 7px; writing-mode: vertical-rl; font: 800 12px/1 Mincho, serif; color: var(--gold); }
+.choice { display: flex; align-items: center; gap: 14px; min-height: 40px; }
+.choice select { height: 34px; min-width: 200px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--field); border: 1px solid color-mix(in srgb, var(--soft) 80%, var(--edge)); border-radius: 3px; cursor: pointer; transition: border-color .12s; }
+.choice select:hover { border-color: var(--gold); }
+.choice option { color: var(--ink); background: var(--lacquer); }
 dialog .small { margin: 14px 0 18px; }
 dialog .row { justify-content: flex-end; }
 #list[open] { display: flex; flex-direction: column; max-height: calc(100vh - 60px); }

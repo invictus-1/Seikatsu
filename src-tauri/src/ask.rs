@@ -5,6 +5,7 @@
 //! The file isn't named after that: the problem log gives the file something crashed in.
 
 use crate::trouble::{no_app, quietly};
+use crate::words::{fill, tr};
 use crate::{catalog, installed, releases, Hub};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
@@ -31,9 +32,9 @@ pub fn can(app: &catalog::App, version: Option<&str>) -> bool {
 }
 
 fn zakki(hub: &Hub) -> Result<PathBuf, String> {
-    let app = catalog::find("zakki").ok_or("Unknown app.")?;
+    let app = catalog::find("zakki").ok_or_else(|| tr("Unknown app."))?;
     let found: Option<installed::Found> = hub.find(app);
-    found.filter(|f| can(app, f.version.as_deref())).map(|f| f.exe).ok_or_else(|| "Searching notes needs Zakki 1.6.0 or newer.".into())
+    found.filter(|f| can(app, f.version.as_deref())).map(|f| f.exe).ok_or_else(|| fill("Searching notes needs {app} {version} or newer.", &[("app", &"Zakki"), ("version", &"1.6.0")]))
 }
 
 fn tidy(words: &str) -> String {
@@ -41,7 +42,7 @@ fn tidy(words: &str) -> String {
 }
 
 fn ask(exe: &Path, words: &str) -> Result<Vec<Note>, String> {
-    let fail = || "Zakki couldn't search your notes.".to_string();
+    let fail = || tr("Zakki couldn't search your notes.").to_string();
     let mut zakki = Command::new(exe);
     zakki
         .args(["--find-notes", words])
@@ -83,14 +84,14 @@ pub fn open_note(hub: State<Hub>, path: Option<String>, line: u32, locked: bool,
                 run.arg(format!("-n{line}"));
             }
         }
-        Some(_) => return Err("That note isn't there any more.".into()),
+        Some(_) => return Err(tr("That note isn't there any more.").into()),
         None => {
             run.args(["--search", &tidy(&words)]);
         }
     }
     quietly(|| run.spawn()).map(|_| ()).map_err(|e| {
         no_app();
-        format!("Couldn't open Zakki. {e}")
+        fill("Couldn't open {app}. {why}", &[("app", &"Zakki"), ("why", &e)])
     })
 }
 

@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="setup.css">
 <link rel="stylesheet" href="motion.css">
 <link rel="stylesheet" href="royal.css">
+<link rel="stylesheet" href="languages.css">
 <script type="module" src="setup.js"></script>
 </head>
 <body>
@@ -17,7 +18,7 @@
 <canvas id="dust" aria-hidden="true"></canvas>
 <header class="bar" data-tauri-drag-region>
   <span class="bar-name" data-tauri-drag-region id="bar-name"></span>
-  <div class="bar-win"><button id="win-close" aria-label="Close"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg></button></div>
+  <div class="bar-win"><button id="win-close" data-label="Close"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg></button></div>
 </header>
 <div id="box" data-tauri-drag-region>
   <div id="crest"></div>
@@ -25,8 +26,8 @@
     <div class="kanji leaf" lang="ja">生活</div>
     <h1 id="title"></h1>
     <p id="text"></p>
-    <label class="switch" id="desk"><input type="checkbox" id="desktop"><span>Put Seikatsu on the desktop</span></label>
-    <div class="row"><button class="gold" id="go"></button><button class="quiet" id="no" hidden>Cancel</button></div>
+    <label class="switch" id="desk"><input type="checkbox" id="desktop"><span data-t="Put Seikatsu on the desktop"></span></label>
+    <div class="row"><button class="gold" id="go"></button><button class="quiet" id="no" hidden data-t="Cancel"></button></div>
     <p class="small" id="where"></p>
   </section>
 </div>

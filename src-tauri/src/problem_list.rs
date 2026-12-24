@@ -14,7 +14,7 @@ pub const APP: &str = "Seikatsu";
 /// with the folders in `SOURCES`.
 pub const FILES: &[&str] = &[
     "ask.rs", "catalog.rs", "installed.rs", "jobs.rs", "main.rs", "placement.rs", "problem_list.rs", "problems.rs", "problems_test.rs", "releases.rs",
-    "setup.rs", "trouble.rs", "webview2.rs",
+    "setup.rs", "trouble.rs", "webview2.rs", "words.rs", "words_list.rs",
 ];
 #[cfg(test)]
 pub const SOURCES: &[&str] = &["src"];

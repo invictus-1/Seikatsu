@@ -5,6 +5,7 @@
 
 use crate::problem_list::Problem;
 use crate::problems::{self, Detail};
+use crate::words::{fill, tr};
 use serde::Serialize;
 use std::panic::Location;
 use std::path::PathBuf;
@@ -159,12 +160,21 @@ pub struct ProblemsDto {
     report: String,
 }
 
+/// The number of an entry in the reader's language. The report keeps it as it is, for whoever helps.
+fn shown(detail: &str) -> String {
+    match (detail.strip_prefix("Windows error "), detail.strip_prefix("web answer ")) {
+        (Some(n), _) => fill("Windows error {n}", &[("n", &n)]),
+        (_, Some(n)) => fill("web answer {n}", &[("n", &n)]),
+        _ => detail.into(),
+    }
+}
+
 #[tauri::command(async)]
 pub fn problem_log() -> ProblemsDto {
     // The list first: it reads the file again if that failed before, and so decides what is on.
     let list = problems::list()
         .into_iter()
-        .map(|p| ProblemDto { when: p.when, version: p.version, place: p.place, what: p.what, fix: p.fix, code: p.code, detail: p.detail, spot: p.spot, times: p.times })
+        .map(|p| ProblemDto { when: p.when, version: p.version, place: tr(p.place), what: tr(p.what), fix: tr(p.fix), code: p.code, detail: shown(&p.detail), spot: p.spot, times: p.times })
         .collect();
     ProblemsDto { on: problems::is_on(), kept: KEPT.load(SeqCst), list, report: problems::report() }
 }

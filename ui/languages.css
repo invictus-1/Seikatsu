@@ -1,0 +1,52 @@
+/* What a language needs to look right: its own letters where Plex, Mincho and Palatino have none, and room for long
+   words. English has no rule here, so it looks as before. The root's language counts, not :lang(): the painted
+   Japanese titles say lang="ja" in every language and keep their Mincho. */
+
+/* Plex is in Russian too. */
+@font-face { font-family: Plex; font-weight: 400; src: url(fonts/plex-cyrillic-400.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Plex; font-weight: 500; src: url(fonts/plex-cyrillic-500.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Plex; font-weight: 600; src: url(fonts/plex-cyrillic-600.woff2); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+/* Only letters and numbers, for the names in Chinese, Japanese and Korean lines. Their marks come from the language's own
+   font. The Mincho of the titles has fifty kanji, and a line must not be drawn from two fonts. */
+@font-face { font-family: Names; font-weight: 400; src: url(fonts/plex-latin-400.woff2); unicode-range: U+0000-00FF; }
+@font-face { font-family: Names; font-weight: 500; src: url(fonts/plex-latin-500.woff2); unicode-range: U+0000-00FF; }
+@font-face { font-family: Names; font-weight: 600; src: url(fonts/plex-latin-600.woff2); unicode-range: U+0000-00FF; }
+@font-face { font-family: "Title Names"; font-weight: 800; src: url(fonts/mincho-latin-800.woff2); unicode-range: U+0000-00FF; }
+
+:root:is([lang="zh-Hans"], [lang="ja"], [lang="ko"]) {
+  --own: "Microsoft YaHei UI";
+  --text: Names, var(--own), sans-serif;
+  --head: "Title Names", var(--own), sans-serif;
+  --book: "Palatino Linotype", var(--own), serif;
+}
+:root[lang="ja"] { --own: "Yu Gothic UI"; }
+:root[lang="ko"] { --own: "Malgun Gothic"; }
+:root[lang="ru"] { --text: Plex, "Segoe UI", sans-serif; --head: "Palatino Linotype", Palatino, serif; --book: var(--head); }
+
+:root:not([lang="en"]) body { font-family: var(--text, Plex, "Segoe UI", sans-serif); }
+:root:is([lang="ru"], [lang="zh-Hans"], [lang="ja"], [lang="ko"]) :is(h1, h2) { font-family: var(--head); }
+:root[data-theme="royal"]:is([lang="ru"], [lang="zh-Hans"], [lang="ja"], [lang="ko"]) .tile .state { font-family: var(--text); }
+
+/* No slanted letters where a language has none. */
+:root:is([lang="zh-Hans"], [lang="ja"], [lang="ko"]) :is(.tile .english, #detail .english, #whisper em) { font-style: normal; }
+/* Lines break between words. */
+:root[lang="ko"] body { word-break: keep-all; overflow-wrap: anywhere; }
+:root[lang="ja"] :is(h1, h2, #subline, .tile .english, #text) { word-break: auto-phrase; }
+
+/* Two sentences in one line */
+.next::before { content: " "; }
+:root:is([lang="zh-Hans"], [lang="ja"]) .next::before { content: none; }
+
+/* Long words. The apps' descriptions have the whole width of a tile and may take two lines, the status is beside the name. */
+:root:not([lang="en"], [data-theme="royal"]) #grid { grid-auto-rows: minmax(142px, 1fr); }
+:root:not([lang="en"], [data-theme="royal"]) #grid.few { grid-auto-rows: minmax(142px, 210px); }
+:root:not([lang="en"], [data-theme="royal"]) .tile .english { grid-column: 1 / -1; white-space: normal; text-wrap: balance; }
+:root:not([lang="en"], [data-theme="royal"]) .tile .state { grid-row: 1; align-self: baseline; }
+/* One app: buttons go below each other before a word is cut. */
+:root:not([lang="en"]) #detail .row { flex-wrap: wrap; }
+:root:not([lang="en"]) #detail .row .quiet { flex: 1 0 auto; }
+:root:not([lang="en"]) #detail .links { flex-wrap: wrap; gap: 0 20px; }
+:root:not([lang="en"]) #detail .links button { white-space: nowrap; }
+
+#seek { text-overflow: ellipsis; }
+:root:not([lang="en"]) .swatch span { text-align: center; }

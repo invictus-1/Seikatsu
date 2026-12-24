@@ -4,6 +4,8 @@
 // The problem log (src-tauri/src/problems.rs) in the window: the Problems page, the notice after a crash, and errors in
 // the page itself. Those are noted as a line and a column of Seikatsu's own code, never with their text.
 
+import { count, day, tr } from './words.js';
+
 const $ = (id) => document.getElementById(id);
 const make = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
 
@@ -37,7 +39,7 @@ export function watchPage(call) {
 /** "2026-12-12 16:40" as "12 Dec 16:40". */
 function told(when) {
   const [y, m, d, h, min] = when.split(/\D/).map(Number);
-  return `${new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+  return `${day(new Date(y, m - 1, d))} ${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
 export function problems(call) {
@@ -47,11 +49,11 @@ export function problems(call) {
   function paint(log) {
     ({ report } = log);
     const some = log.list.length > 0;
-    $('problems-none').textContent = !log.kept ? 'Seikatsu runs as administrator now, and keeps no list then.' : some ? '' : log.on ? 'The list is empty.' : 'Recording is off.';
+    $('problems-none').textContent = !log.kept ? tr('Seikatsu runs as administrator now, and keeps no list then.') : some ? '' : log.on ? tr('The list is empty.') : tr('Recording is off.');
     $('problems-list').replaceChildren(...log.list.map((p) => {
       const li = make('li'), head = make('div', 'problem-head');
-      head.append(make('b', '', p.place), make('span', 'small', told(p.when) + (p.times > 1 ? `, ${p.times.toLocaleString('en-US')} times` : '')));
-      li.append(head, make('p', '', p.what), make('p', 'fix', p.fix), make('p', 'small', [`code ${p.code}`, p.detail, p.spot, `Seikatsu ${p.version}`].filter(Boolean).join(' · ')));
+      head.append(make('b', '', p.place), make('span', 'small', p.times > 1 ? count('{when}, {n} times', p.times, { when: told(p.when) }) : told(p.when)));
+      li.append(head, make('p', '', p.what), make('p', 'fix', p.fix), make('p', 'small', [tr('code {n}', { n: p.code }), p.detail, p.spot, `Seikatsu ${p.version}`].filter(Boolean).join(' · ')));
       return li;
     }));
     $('problems-report').textContent = report;
@@ -81,10 +83,10 @@ export function problems(call) {
 
   $('problems-copy').addEventListener('click', () => {
     // What is on the screen, not what may have been added since.
-    navigator.clipboard.writeText(report).then(() => say('Copied.'), () => say("Couldn't copy it. Select the report above instead."));
+    navigator.clipboard.writeText(report).then(() => say(tr('Copied.')), () => say(tr("Couldn't copy it. Select the report above instead.")));
   });
   $('problems-clear').addEventListener('click', async () => {
-    await change(call('clear_problems'), 'Deleted.');
+    await change(call('clear_problems'), tr('Deleted.'));
     if ($('problems-clear').hidden) $('problems-title').focus(); // the button is gone with the list
   });
   $('problems-on').addEventListener('change', (e) => change(call('record_problems', { on: e.target.checked }), ''));

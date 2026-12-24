@@ -5,6 +5,7 @@ import { crest, dust, now, open, still, wear } from './lacquer.js';
 import { plan } from './list.js';
 import { problems, watchPage } from './problems.js';
 import { MEANS, THEMES } from './themes.js';
+import { amount, count, facts, gap, LANGUAGES, learn, megabytes, moment, names, percent, sentences, tr } from './words.js';
 
 // In a plain browser (npm-free design work and the README's pictures) dev/mock.js stands in for Rust.
 const T = window.__TAURI__ ?? (await import('../dev/mock.js')).default;
@@ -33,8 +34,7 @@ const updates = () => view.apps.filter((a) => a.update && jobs.get(a.id)?.phase 
 const current = () => !!view.complete && !view.apps.some((a) => a.here && (!a.installed || !a.latest));
 const suite = () => view.apps.filter((a) => !a.extra);
 const onTray = () => view.apps.filter((a) => !!a.extra === (tray === 'extras'));
-const mb = (n) => (n ? `${Math.max(1, Math.round(n / 1048576))} MB` : '');
-const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const mb = (n) => (n ? megabytes(n) : '');
 
 function toast(text) {
   $('toast').textContent = text;
@@ -48,18 +48,18 @@ const attempt = (p) => Promise.resolve(p).catch((e) => toast(String(e)));
 function state(a) {
   const j = jobs.get(a.id);
   switch (j?.phase) {
-    case 'queued': return 'Waiting';
-    case 'downloading': return `${Math.round(j.pct * 100)}%`;
-    case 'checking': return 'Checking';
-    case 'ready': return 'Next';
-    case 'installing': return a.here ? 'Updating' : 'Installing';
-    case 'open': return 'Close it first';
-    case 'yours': return 'Setup ready';
-    case 'failed': return 'Failed';
+    case 'queued': return tr('Waiting||on a tile: another one comes first');
+    case 'downloading': return percent(j.pct);
+    case 'checking': return tr('Checking||on a tile: the download');
+    case 'ready': return tr('Next||on a tile: this one is installed next');
+    case 'installing': return a.here ? tr('Updating||on a tile') : tr('Installing||on a tile');
+    case 'open': return tr('Close it first');
+    case 'yours': return tr('Setup ready');
+    case 'failed': return tr('Failed');
   }
-  if (a.update) return 'Update';
-  if (a.here) return a.installed ?? 'Installed';
-  return picked.has(a.id) ? 'Selected' : mb(a.size);
+  if (a.update) return tr('Update||on a tile: there is one');
+  if (a.here) return a.installed ?? tr('Installed||on a tile');
+  return picked.has(a.id) ? tr('Selected||on a tile') : mb(a.size);
 }
 
 function paintTile(a) {
@@ -77,7 +77,8 @@ function paintTile(a) {
   t.classList.toggle('failed', j?.phase === 'failed' || j?.phase === 'open');
   t.style.setProperty('--pct', j?.pct ?? 0);
   t.querySelector('.state').textContent = state(a);
-  t.setAttribute('aria-label', `${a.name}, ${a.english}. ${a.here ? `Installed. ${state(a)}` : state(a)}`);
+  const said = { name: a.name, what: a.english, state: state(a) };
+  t.setAttribute('aria-label', a.here ? tr('{name}, {what}. Installed. {state}', said) : tr('{name}, {what}. {state}', said));
 }
 
 function buildGrid() {
@@ -139,44 +140,45 @@ function paintSuite() {
   let head, sub;
   if (run.length) {
     const now = run.find((a) => jobs.get(a.id).phase === 'installing');
-    head = now ? `${now.here ? 'Updating' : 'Installing'} ${now.name}` : `Fetching ${plural(run.length, 'app')}`;
-    sub = now ? (now.here ? jobs.get(now.id).error ?? 'This takes a moment.' : `Follow ${now.name}'s setup. The next one starts when it closes.`) : 'Every download is checked before it runs.';
-    act.textContent = `${run.length} to go`;
+    head = !now ? count('Fetching {n} apps', run.length) : now.here ? tr('Updating {name}', now) : tr('Installing {name}', now);
+    sub = !now ? tr('Every download is checked before it runs.') : now.here ? jobs.get(now.id).error ?? tr('This takes a moment.') : tr("Follow {name}'s setup. The next one starts when it closes.", now);
+    act.textContent = count('{n} to go', run.length);
   } else if (picked.size) {
     const size = view.apps.filter((a) => picked.has(a.id)).reduce((n, a) => n + a.size, 0);
-    head = `${plural(picked.size, 'app')} selected`;
+    head = count('{n} apps selected', picked.size);
     const hand = view.apps.filter((a) => a.hand && picked.has(a.id)).map((a) => a.name);
-    sub = size ? `${mb(size)} of setups.` : 'Size pending.';
-    if (picked.has('kanade')) sub += ' Pianos add about 1.5 GB.';
-    sub += hand.length ? ` You start ${hand.join(', ').replace(/, ([^,]*)$/, ' and $1')} yourself.` : ' Setups open one by one.';
-    act.textContent = hand.length === picked.size ? `Download ${plural(hand.length, 'setup')}` : `${hand.length ? 'Get' : 'Install'} ${plural(picked.size, 'app')}`;
+    const pianos = view.apps.find((a) => a.id === 'kanade' && picked.has(a.id));
+    sub = sentences(size ? tr('{size} of setups.', { size: mb(size) }) : tr('Size pending.'), pianos && tr('Pianos add about {size}.', { size: amount(pianos.later) }),
+      hand.length ? tr('You start {apps} yourself.', { apps: names(hand) }) : tr('Setups open one by one.'));
+    act.textContent = hand.length === picked.size ? count('Download {n} setups', hand.length) : hand.length ? count('Get {n} apps', picked.size) : count('Install {n} apps', picked.size);
   } else if (up.length) {
-    head = `${plural(up.length, 'update')} ready`;
-    sub = up.map((a) => a.hand ? `${a.name} (manual setup)` : a.name).join(' · ');
+    head = count('{n} updates ready', up.length);
+    sub = up.map((a) => a.hand ? tr('{name} (manual setup)', a) : a.name).join(' · ');
     const hand = up.filter((a) => a.hand);
-    act.textContent = hand.length === up.length ? 'Download updates' : up.length === 1 ? `Update ${up[0].name}` : 'Update all';
+    act.textContent = hand.length === up.length ? tr('Download updates') : up.length === 1 ? tr('Update {name}', up[0]) : tr('Update all');
   } else if (yours().length) {
     const list = yours();
-    head = `${plural(list.length, 'setup')} for you`;
-    sub = `Double-click ${list.length === 1 ? 'it' : 'them one by one'} in the folder: ${list.map((a) => a.name).join(', ')}.`;
-    act.textContent = 'Show the folder';
+    head = count('{n} setups for you', list.length);
+    sub = count('Double-click them one by one in the folder: {apps}.', list.length, { apps: facts(...list.map((a) => a.name)) });
+    act.textContent = tr('Show the folder');
   } else if (extras) {
-    head = 'Extras';
-    sub = 'Small tools beside the suite. More will join them.';
+    head = tr('Extras');
+    sub = tr('Small tools beside the suite. More will join them.');
     act.hidden = have === here.length;
-    act.textContent = have || here.length > 1 ? 'Select the rest' : `Select ${here[0]?.name}`;
+    act.textContent = have || here.length > 1 ? tr('Select the rest') : tr('Select {name}', here[0]);
   } else if (have === here.length) {
-    head = 'The set is complete';
-    sub = !checking && current() ? `All ${have} apps are here and up to date.` : `All ${have} apps are installed.`;
+    head = tr('The set is complete');
+    sub = !checking && current() ? count('All {n} apps are here and up to date.', have) : count('All {n} apps are installed.', have);
     act.hidden = true;
   } else {
-    head = !have ? 'Choose your apps' : !checking && current() ? 'Everything is up to date' : 'Your apps';
-    sub = have ? `${have} of ${here.length} apps are here. Pick more from the tray.` : 'Pick any you like from the tray, or take the whole set.';
-    act.textContent = have ? 'Select the rest' : 'Select all';
+    head = !have ? tr('Choose your apps') : !checking && current() ? tr('Everything is up to date') : tr('Your apps');
+    sub = have ? count('{have} of {n} apps are here. Pick more from the tray.', here.length, { have }) : tr('Pick any you like from the tray, or take the whole set.');
+    act.textContent = have ? tr('Select the rest') : tr('Select all');
   }
   $('headline').textContent = head;
   $('subline').textContent = sub;
-  $('check').textContent = own ? (own.phase === 'downloading' ? `Updating Seikatsu, ${Math.round(own.pct * 100)}%` : own.phase === 'ready' && run.length ? 'Seikatsu updates next' : 'Updating Seikatsu') : checking ? 'Checking' : view.hubUpdate ? `Update Seikatsu to ${view.hubUpdate}` : 'Check for updates';
+  $('check').textContent = own ? (own.phase === 'downloading' ? tr('Updating Seikatsu, {percent}', { percent: percent(own.pct) }) : own.phase === 'ready' && run.length ? tr('Seikatsu updates next') : tr('Updating {name}', { name: 'Seikatsu' }))
+    : checking ? tr('Checking||for updates') : view.hubUpdate ? tr('Update Seikatsu to {version}', { version: view.hubUpdate }) : tr('Check for updates');
   $('check').disabled = checking || !!own;
   $('check').hidden = run.length > 0 && !own;
   for (const b of $('trays').children) {
@@ -194,7 +196,7 @@ function lastChecked(seconds) {
   if (!Number.isSafeInteger(seconds) || seconds <= 0) return '';
   const date = new Date(seconds * 1000);
   if (!Number.isFinite(date.getTime())) return '';
-  return 'Last checked ' + date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  return tr('Last checked {when}', { when: moment(date) });
 }
 
 function paintDetail() {
@@ -213,50 +215,49 @@ function paintDetail() {
   big.lang = 'ja';
   big.style.setProperty('--brush', `url(royal/${a.id}.svg)`);
   const row = make('div', 'row'), links = make('div', 'links');
-  if (working(a.id)) row.append(...(j.phase === 'installing' ? [] : [btn('quiet', 'Cancel', 'cancel')]));
-  else if (j?.phase === 'open') row.append(btn('gold', `Close ${a.name} and update`, 'close'));
-  else if (j?.phase === 'yours') row.append(btn('gold', 'Show the setup', 'yours'));
-  else if (a.hand && (!a.here || a.update)) row.append(btn('gold download', 'Download setup', 'get'));
-  else if (a.update) row.append(btn('gold', `Update to ${a.latest}`, 'get'));
-  else if (!a.here) row.append(btn('gold', 'Install', 'get'));
-  if (a.here) row.append(btn(a.update || j?.phase === 'open' ? 'quiet' : 'gold', 'Open', 'open'), btn('quiet', 'Settings', 'settings'));
-  if (a.repo) links.append(btn('', 'GitHub page', 'page'));
-  if (a.here && a.removable && !working(a.id)) links.append(btn('', 'Uninstall', 'remove'));
-  box.replaceChildren(btn('back', '← All apps', 'back'), big, title, make('p', 'about', a.about));
+  if (working(a.id)) row.append(...(j.phase === 'installing' ? [] : [btn('quiet', tr('Cancel'), 'cancel')]));
+  else if (j?.phase === 'open') row.append(btn('gold', tr('Close {name} and update', a), 'close'));
+  else if (j?.phase === 'yours') row.append(btn('gold', tr('Show the setup'), 'yours'));
+  else if (a.hand && (!a.here || a.update)) row.append(btn('gold download', tr('Download setup'), 'get'));
+  else if (a.update) row.append(btn('gold', tr('Update to {version}', { version: a.latest }), 'get'));
+  else if (!a.here) row.append(btn('gold', tr('Install||button'), 'get'));
+  if (a.here) row.append(btn(a.update || j?.phase === 'open' ? 'quiet' : 'gold', tr('Open||button'), 'open'), btn('quiet', tr('Settings'), 'settings'));
+  if (a.repo) links.append(btn('', tr('GitHub page'), 'page'));
+  if (a.here && a.removable && !working(a.id)) links.append(btn('', tr('Uninstall||button'), 'remove'));
+  box.replaceChildren(btn('back', `← ${tr('All apps')}`, 'back'), big, title, make('p', 'about', a.about));
   if (j?.phase === 'failed') box.append(make('p', 'warn', j.error));
-  else if (j?.phase === 'open') box.append(make('p', 'warn', `${a.name} is open, so it wasn't updated. Anything unsaved will still be asked about.`));
-  else if (j?.phase === 'yours') box.append(make('p', 'warn', `Open the ${a.name} setup yourself. Seikatsu checked it at download. If Windows or antivirus warns you, stop.`));
+  else if (j?.phase === 'open') box.append(make('p', 'warn', tr("{name} is open, so it wasn't updated. Anything unsaved will still be asked about.", a)));
+  else if (j?.phase === 'yours') box.append(make('p', 'warn', tr('Open the {name} setup yourself. Seikatsu checked it at download. If Windows or antivirus warns you, stop.', a)));
   else if (a.hand && !working(a.id) && (!a.here || a.update)) {
-    const admin = setupApproval(a.id);
-    box.append(make('p', 'warn', `You open this setup yourself because antivirus software may block automatic installs.${admin}`));
+    box.append(make('p', 'warn', sentences(tr('You open this setup yourself because antivirus software may block automatic installs.'), setupApproval(a.id))));
   }
   else if (!a.here && a.note) box.append(make('p', 'warn', a.note));
   box.append(row);
-  const facts = [a.here && a.installed && `Version ${a.installed}`, !a.here && a.latest && `Version ${a.latest}`, !a.here && mb(a.size), working(a.id) && state(a)].filter(Boolean);
-  const checked = lastChecked(a.checked);
-  if (facts.length || checked) box.append(make('p', 'small', [facts.join(', '), checked].filter(Boolean).join(' · ')));
+  const version = a.here ? a.installed : a.latest;
+  const about = facts(version && tr('Version {version}', { version }), !a.here && mb(a.size), working(a.id) && state(a)), checked = lastChecked(a.checked);
+  if (about || checked) box.append(make('p', 'small', [about, checked].filter(Boolean).join(' · ')));
   if (links.childNodes.length) box.append(links);
   const d = make('details');
   if (a.notes) {
     d.open = !!open;
-    d.append(make('summary', '', `What's new in ${a.latest}`), make('p', 'notes', plain(a.notes)));
+    d.append(make('summary', '', tr("What's new in {version}", { version: a.latest })), make('p', 'notes', plain(a.notes)));
   }
   box.append(d);
 }
 
 function paintFound() {
   const { words, notes = [], error } = found;
-  const all = make('button', 'quiet', 'Show all in Zakki');
+  const all = make('button', 'quiet', tr('Show all in Zakki'));
   all.dataset.all = '';
   const list = make('div', 'notes-list');
   list.append(...notes.map((n, i) => {
     const b = make('button', 'note');
     b.dataset.i = i;
-    b.append(make('b', '', n.title || 'Untitled'), make('span', '', n.locked ? 'Locked' : n.text));
+    b.append(make('b', '', n.title || tr('Untitled')), make('span', '', n.locked ? tr('Locked||a note') : n.text));
     return b;
   }));
-  const head = error ?? (notes.length ? (notes.length < 50 ? plural(notes.length, 'note') : 'The first 50 notes') : 'No notes found');
-  $('found').replaceChildren(make('h1', '', head), ...(notes.length ? [list, all] : [make('p', 'small', error ? '' : `Nothing has “${words}” in it.`)]));
+  const head = error ?? (notes.length ? (notes.length < 50 ? count('{n} notes', notes.length) : tr('The first 50 notes')) : tr('No notes found'));
+  $('found').replaceChildren(make('h1', '', head), ...(notes.length ? [list, all] : [make('p', 'small', error ? '' : tr('Nothing has “{words}” in it.', { words }))]));
 }
 
 let turn = 0;
@@ -296,6 +297,7 @@ $('side').addEventListener('keydown', (e) => {
 });
 
 function paint() {
+  $('grid').setAttribute('aria-label', tray === 'extras' ? tr('Extras') : tr('Apps'));
   buildGrid();
   view.apps.forEach(paintTile);
   paintSuite();
@@ -326,7 +328,7 @@ async function check(force) {
       view = await call('view');
       if (!updates().length && !view.hubUpdate) {
         const unknown = view.apps.some((a) => a.here && (!a.installed || !a.latest));
-        toast(current() ? 'Everything you have is up to date.' : unknown ? "Some versions couldn't be compared." : 'No new updates found in the last check.');
+        toast(current() ? tr('Everything you have is up to date.') : unknown ? tr("Some versions couldn't be compared.") : tr('No new updates found in the last check.'));
       }
     }
   } catch (e) {
@@ -339,7 +341,7 @@ async function check(force) {
 /** Starts the downloads. `sure`: the list before a big one was shown and answered. */
 function get(ids, sure = false) {
   // Seikatsu closes for its own update, so nothing new is begun before that.
-  if (own) return toast('Seikatsu is updating itself. Do this when it has opened again.');
+  if (own) return toast(tr('Seikatsu is updating itself. Do this when it has opened again.'));
   const before = plan(ids.map((id) => view.apps.find((a) => a.id === id)).filter(Boolean), view.free);
   if (before.ask && !sure) return showList(ids, before);
   for (const id of ids) { jobs.set(id, { phase: 'queued', pct: 0 }); picked.delete(id); }
@@ -351,7 +353,7 @@ function get(ids, sure = false) {
 function showList(ids, { rows, sum, tight }) {
   $('list-apps').replaceChildren(...rows.map((r) => {
     const li = make('li'), how = make('span', '', r.how);
-    if (r.admin) how.append(make('em', '', ' It asks for administrator rights.'));
+    if (r.admin) how.append(make('em', '', gap() + tr('It asks for administrator rights.')));
     li.append(make('b', '', r.name), make('i', '', r.size), how);
     return li;
   }));
@@ -379,12 +381,12 @@ T.event.listen('job', async ({ payload: j }) => {
   else jobs.set(j.id, j);
   if (j.phase === was && !j.error) { // only the gold has moved
     paintTile(a);
-    const facts = shown === a.id && $('detail').querySelector('.small');
-    if (facts) facts.textContent = [a.here && a.installed && `Version ${a.installed}`, state(a)].filter(Boolean).join(', ');
+    const about = shown === a.id && $('detail').querySelector('.small');
+    if (about) about.textContent = facts(a.here && a.installed && tr('Version {version}', { version: a.installed }), state(a));
     return;
   }
-  if (j.phase === 'failed') toast(`${a.name}: ${j.error}`);
-  if (j.phase === 'open') toast(`${a.name} is open. Close it to update.`);
+  if (j.phase === 'failed') toast(tr('{name}: {text}', { name: a.name, text: j.error }));
+  if (j.phase === 'open') toast(tr('{name} is open. Close it to update.', a));
   await refresh();
   if (j.phase === 'done') {
     const t = document.querySelector(`.tile[data-id="${j.id}"]`);
@@ -395,8 +397,8 @@ T.event.listen('job', async ({ payload: j }) => {
 });
 
 function setupApproval(id) {
-  if (id === 'honryuu') return ' Only its optional firewall rules need an administrator.';
-  return view.apps.find((a) => a.id === id)?.admin ? ' Windows will ask for administrator approval.' : '';
+  if (id === 'honryuu') return tr('Only its optional firewall rules need an administrator.');
+  return view.apps.find((a) => a.id === id)?.admin ? tr('Windows will ask for administrator approval.') : '';
 }
 
 function show(id) {
@@ -414,8 +416,8 @@ $('grid').addEventListener('click', (e) => {
   if (!a.here && !jobs.has(id)) {
     const add = !picked.has(id);
     if (add) picked.add(id); else picked.delete(id);
-    if (add && a.hand) toast(`You open the ${a.name} setup yourself. Antivirus software may block automatic installs.` + setupApproval(id));
-    else if (add && a.note) toast(`${a.name}: ${a.note}`);
+    if (add && a.hand) toast(sentences(tr('You open the {name} setup yourself. Antivirus software may block automatic installs.', a), setupApproval(id)));
+    else if (add && a.note) toast(tr('{name}: {text}', { name: a.name, text: a.note }));
     if (add) gold.burst(e.target.closest('.tile').querySelector('.kanji'));
     return show(null);
   }
@@ -456,19 +458,19 @@ $('detail').addEventListener('click', async (e) => {
   if (act === 'open') attempt(call('open', { id, settings: false }));
   if (act === 'settings') {
     attempt(call('open', { id, settings: true }));
-    if (!a.settings) toast(`Opening ${a.name}. Its settings are inside.`);
+    if (!a.settings) toast(tr('Opening {name}. Its settings are inside.', a));
   }
   if (act === 'remove') {
     // The app's own uninstaller runs; Windows' list opens only when Seikatsu can't vouch for it.
     const ran = await attempt(call('remove', { id }));
-    if (ran === false) toast(`Find ${a.name} in Windows Settings and check the name before choosing Uninstall.`);
+    if (ran === false) toast(tr('Find {name} in Windows Settings and check the name before choosing Uninstall.', a));
     else await refresh();
   }
   if (act === 'close') {
     e.target.disabled = true;
     const closed = await attempt(call('close_app', { id }));
     if (closed) get([id]);
-    else { toast(`${a.name} is still open. It may be asking you something.`); paint(); }
+    else { toast(tr('{name} is still open. It may be asking you something.', a)); paint(); }
   }
 });
 
@@ -490,7 +492,6 @@ $('crest').addEventListener('click', () => check(true));
 function pull(name) {
   if (tray === name) return;
   tray = name;
-  $('grid').setAttribute('aria-label', name === 'extras' ? 'Extras' : 'Apps');
   show(null);
 }
 $('trays').addEventListener('click', (e) => e.target.dataset.tray && pull(e.target.dataset.tray));
@@ -509,7 +510,7 @@ function whisper() {
   const ja = make('b', '', a.kanji);
   ja.lang = 'ja';
   const line = make('span');
-  line.append(ja, make('span', '', a.name), make('em', '', MEANS[a.id] ?? a.english));
+  line.append(ja, make('span', '', a.name), make('em', '', a.id in MEANS ? tr(MEANS[a.id]) : a.english));
   w.replaceChildren(line);
 }
 setInterval(whisper, 3200);
@@ -530,7 +531,7 @@ function dress(id, from) {
     { duration: 480, easing: 'cubic-bezier(.4, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
 }
 function buildThemes() {
-  if ($('themes').querySelector('.swatch')) return;
+  for (const old of $('themes').querySelectorAll('.swatch')) old.remove();
   for (const t of THEMES) {
     const l = make('label', 'swatch');
     l.dataset.theme = t.id;
@@ -538,19 +539,25 @@ function buildThemes() {
     const ja = make('span', 'name-ja', t.kanji);
     ja.lang = 'ja';
     ja.setAttribute('aria-hidden', 'true');
-    l.append(Object.assign(make('input'), { type: 'radio', name: 'theme', value: t.id }), ja, make('span', '', t.name));
+    l.append(Object.assign(make('input'), { type: 'radio', name: 'theme', value: t.id }), ja, make('span', '', tr(t.name)));
     $('themes').append(l);
   }
 }
-$('prefs-open').addEventListener('click', () => {
+/** What Preferences shows in words, so that another language can write it again while it is open. */
+function writePrefs() {
   buildThemes();
   $('themes').querySelector(`[value="${now().id}"]`).checked = true;
+  $('p-lang').replaceChildren(...[['', tr('Same as Windows')], ...LANGUAGES].map(([value, name]) => Object.assign(make('option', '', name), { value, lang: value })));
+  $('p-lang').value = view.prefs.language ?? '';
+  $('about-hub').textContent = tr('Seikatsu {version}. It only talks to GitHub, to look for updates and download what you choose.', view);
+}
+$('prefs-open').addEventListener('click', () => {
+  writePrefs();
   $('p-check').checked = view.prefs.checkOnOpen;
   $('p-opening').checked = view.prefs.opening;
   $('p-motion').checked = view.prefs.motion;
   $('p-quiet').checked = !!view.prefs.quietArt;
-  $('about-hub').textContent = `Seikatsu ${view.version}. It only talks to GitHub, to look for updates and download what you choose.`;
-  $('reset-note').hidden = !view.protected;
+    $('reset-note').hidden = !view.protected;
   $('prefs').showModal();
 });
 $('reset-ask').addEventListener('click', () => {
@@ -562,25 +569,37 @@ $('reset-yes').addEventListener('click', async () => {
   $('reset-yes').disabled = true;
   try {
     await call('reset_prefs');
+    learn(await call('words'));
+    $('grid').replaceChildren();
     $('reset-confirm').close();
     $('prefs').close();
     await refresh();
     dress(view.prefs.theme);
     applyPrefs();
-    toast('Preferences reset.');
+    toast(tr('Preferences reset.'));
   } catch (e) {
     $('reset-error').textContent = String(e);
   } finally {
     $('reset-yes').disabled = false;
   }
 });
+/** Writes the whole window again in the language that was just chosen. */
+async function speak() {
+  learn(await call('words'));
+  $('grid').replaceChildren();
+  await refresh();
+  if (found) paintFound();
+  writePrefs();
+  whisper();
+}
 $('prefs').addEventListener('change', (e) => {
   const picked = $('themes').querySelector(':checked').value;
-  Object.assign(view.prefs, { checkOnOpen: $('p-check').checked, opening: $('p-opening').checked, motion: $('p-motion').checked, quietArt: $('p-quiet').checked, theme: picked });
-  const { checkOnOpen, opening, motion, quietArt } = view.prefs;
-  attempt(call('set_prefs', { checkOnOpen, opening, motion, quietArt, theme: picked }));
+  Object.assign(view.prefs, { checkOnOpen: $('p-check').checked, opening: $('p-opening').checked, motion: $('p-motion').checked, quietArt: $('p-quiet').checked, theme: picked, language: $('p-lang').value });
+  const { checkOnOpen, opening, motion, quietArt, language } = view.prefs;
+  const kept = attempt(call('set_prefs', { checkOnOpen, opening, motion, quietArt, theme: picked, language }));
   if (picked !== now().id) dress(picked, e.target.closest('.swatch'));
   applyPrefs();
+  if (e.target === $('p-lang')) kept.then(speak);
 });
 $('prefs').addEventListener('click', (e) => { if (e.target === $('prefs')) $('prefs').close(); });
 $('prefs-close').addEventListener('click', () => $('prefs').close());
@@ -595,7 +614,7 @@ $('win-close').addEventListener('click', async () => {
     const now = performance.now();
     if (warned === null || now - warned > 5200) {
       warned = now;
-      return toast('Work is in progress. Close again within five seconds to leave. Open setups may continue.');
+      return toast(tr('Work is in progress. Close again within five seconds to leave. Open setups may continue.'));
     }
     if (now - warned < 450) return;
   }
@@ -627,6 +646,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 // An app may have been installed, removed or updated elsewhere meanwhile.
 addEventListener('focus', () => { if (view.apps.length && ![...jobs.keys()].some(working)) refresh(); });
 
+learn(await call('words'));
 view = await call('view');
 wear(view.prefs.theme, gold);
 applyPrefs();
@@ -643,5 +663,5 @@ document.documentElement.classList.add('ready');
 await document.fonts.ready;
 await call('reveal');
 trouble.afterCrash();
-if (view.protected) toast("Couldn't read preferences. Changes are temporary until you reset them in Preferences.");
+if (view.protected) toast(tr("Couldn't read preferences. Changes are temporary until you reset them in Preferences."));
 else if (view.prefs.checkOnOpen) check(false);

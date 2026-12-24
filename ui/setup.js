@@ -2,6 +2,7 @@
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
 import { crest, dust, open, still, wear } from './lacquer.js';
+import { learn, sentences, tr } from './words.js';
 
 const T = window.__TAURI__ ?? (await import('../dev/mock.js')).default;
 const call = T.core.invoke;
@@ -9,6 +10,7 @@ const win = T.window.getCurrentWindow();
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+learn(await call('words'));
 const info = await call('setup_info');
 const removing = info.mode === 'uninstall';
 const move = !still();
@@ -33,39 +35,39 @@ function say(title, text, go) {
 }
 let step = 'start', busy = false;
 
-$('bar-name').textContent = removing ? 'Uninstall Seikatsu' : `Seikatsu ${info.version}`;
+$('bar-name').textContent = removing ? tr('Uninstall Seikatsu') : `Seikatsu ${info.version}`;
 $('desktop').checked = info.desktop;
 $('desk').hidden = removing || info.mode === 'update';
 $('no').hidden = !removing;
 // A long path breaks between folders, not inside a name.
 if (!removing) $('where').append(...info.dir.split(/(?<=\\)/).flatMap((f) => [f, document.createElement('wbr')]));
-if (removing) say('Remove Seikatsu?', 'Your apps stay installed, with everything in them.', 'Remove');
+if (removing) say(tr('Remove Seikatsu?'), tr('Your apps stay installed, with everything in them.'), tr('Remove||button: Seikatsu'));
 else if (info.newer) {
   $('desk').hidden = true;
-  say('Yours is newer', `Seikatsu ${info.newer} is installed already. This setup has the older ${info.version}, so there is nothing to do.`);
-} else if (info.existing) say('Update Seikatsu', 'Your apps and preferences stay as they are.', 'Update');
-else say('Seikatsu', 'Every app in the suite, installed and kept up to date from one place.', 'Install');
+  say(tr('Yours is newer'), tr('Seikatsu {newer} is installed already. This setup has the older {version}, so there is nothing to do.', info));
+} else if (info.existing) say(tr('Update {name}', { name: 'Seikatsu' }), tr('Your apps and preferences stay as they are.'), tr('Update||button'));
+else say('Seikatsu', tr('Every app in the suite, installed and kept up to date from one place.'), tr('Install||button'));
 
 async function go() {
   if (busy) return;
-  if (step === 'done') return removing ? win.close() : call('setup_launch').catch((e) => say('Seikatsu', String(e), 'Try again'));
+  if (step === 'done') return removing ? win.close() : call('setup_launch').catch((e) => say('Seikatsu', String(e), tr('Try again||button')));
   busy = true;
   $('desk').hidden = true;
   $('no').hidden = true;
-  say(removing ? 'Removing Seikatsu' : 'Installing Seikatsu', removing ? 'One moment.' : 'This takes a second or two.');
+  say(removing ? tr('Removing Seikatsu') : tr('Installing {name}', { name: 'Seikatsu' }), removing ? tr('One moment.') : tr('This takes a second or two.'));
   try {
     const [left] = await Promise.all([call('setup_run', { desktop: $('desktop').checked }), bloom(!removing)]);
     step = 'done';
     document.body.classList.add('bloomed');
     if (!removing) gold.burst($('crest'));
-    if (removing) say(left ? 'Seikatsu is uninstalled' : 'Seikatsu is gone', left ? `Your apps are still here. ${left}` : 'Your apps are still here.', 'Close');
-    else say('Seikatsu is ready', left || 'Open it and choose your apps.', 'Open Seikatsu');
+    if (removing) say(left ? tr('Seikatsu is uninstalled') : tr('Seikatsu is gone'), sentences(tr('Your apps are still here.'), left), tr('Close'));
+    else say(tr('Seikatsu is ready'), left || tr('Open it and choose your apps.'), tr('Open Seikatsu'));
   } catch (e) {
     step = 'start';
     $('desk').hidden = removing || info.mode === 'update';
     $('no').hidden = !removing;
     await bloom(removing);
-    say("That didn't work", String(e), 'Try again');
+    say(tr("That didn't work"), String(e), tr('Try again||button'));
   }
   busy = false;
   $('go').focus({ focusVisible: false });

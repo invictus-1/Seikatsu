@@ -6,6 +6,7 @@
 
 use crate::installed;
 use crate::trouble::{quietly, raised};
+use crate::words::{fill, sentences, tr};
 use mslnk::ShellLink;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -86,7 +87,7 @@ pub fn has_desktop_link() -> bool {
 /// `update`: Seikatsu itself started this and has closed for it. A copy opened by hand meanwhile is asked to close.
 pub fn install(desktop: bool, update: bool) -> Result<String, String> {
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    let _alone = Alone::new("Local\\SeikatsuSetup").ok_or("Another Seikatsu setup is at work. Wait until it is done.")?;
+    let _alone = Alone::new("Local\\SeikatsuSetup").ok_or_else(|| tr("Another Seikatsu setup is at work. Wait until it is done."))?;
     let close = || if update { installed::ask_to_close(&installed::running(&dir().join(EXE))) };
     install_from(&me, &dir(), &start_link(), &desktop_link(), desktop, close, |dir, exe| if test_dir().is_none() { register(dir, exe) } else { Ok(()) })
 }
@@ -124,18 +125,18 @@ fn proven(me: &Path, copy: &Path) -> std::io::Result<()> {
     };
     copied.sync_all()?;
     drop(copied);
-    if std::fs::read(me)? == std::fs::read(copy)? { Ok(()) } else { Err(std::io::Error::other("The copy doesn't match.")) }
+    if std::fs::read(me)? == std::fs::read(copy)? { Ok(()) } else { Err(std::io::Error::other(tr("The copy doesn't match."))) }
 }
 
 fn install_from(me: &Path, dir: &Path, start: &Path, desk: &Path, desktop: bool, close: impl Fn(), register: impl FnOnce(&Path, &Path) -> std::io::Result<()>) -> Result<String, String> {
     let (exe, fresh) = (dir.join(EXE), dir.join("Seikatsu.new"));
     if let Some(there) = newer_than_this(&exe) {
-        return Err(format!("Seikatsu {there} is installed already, which is newer than this {}. Nothing was changed.", env!("CARGO_PKG_VERSION")));
+        return Err(fill("Seikatsu {newer} is installed already, which is newer than this {version}. Nothing was changed.", &[("newer", &there), ("version", &env!("CARGO_PKG_VERSION"))]));
     }
-    std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't make {}. {e}", dir.display()))?;
+    std::fs::create_dir_all(dir).map_err(|e| fill("Couldn't make {folder}. {why}", &[("folder", &dir.display()), ("why", &e)]))?;
     std::fs::copy(me, &fresh).map(|_| ()).and_then(|()| proven(me, &fresh)).map_err(|e| {
         let _ = std::fs::remove_file(&fresh);
-        format!("Couldn't copy Seikatsu, so nothing was changed. {e}")
+        fill("Couldn't copy Seikatsu, so nothing was changed. {why}", &[("why", &e)])
     })?;
     // The old copy may still be closing.
     let mut moved = std::fs::rename(&fresh, &exe);
@@ -152,27 +153,27 @@ fn install_from(me: &Path, dir: &Path, start: &Path, desk: &Path, desktop: bool,
     }
     if moved.is_err() {
         let _ = std::fs::remove_file(&fresh);
-        return Err("Seikatsu is open. Close it and try again.".into());
+        return Err(tr("Seikatsu is open. Close it and try again.").into());
     }
     // Seikatsu is in place now. What is refused from here on is said, but it doesn't undo that. Windows' list comes
     // first: without its entry nobody can uninstall Seikatsu.
-    let mut left = String::new();
+    let mut left = Vec::new();
     if register(dir, &exe).is_err() {
-        left += "It couldn't be added to Windows' app list. Run this setup again later to try once more. ";
+        left.push(tr("It couldn't be added to Windows' app list. Run this setup again later to try once more."));
     }
     let link = |to: &Path| ShellLink::new(&exe).is_ok_and(|mut l| {
         l.set_working_dir(Some(dir.display().to_string()));
         l.create_lnk(to).is_ok()
     });
     if !link(start) {
-        left += "Windows or an antivirus didn't allow the shortcut in the Start menu. ";
+        left.push(tr("Windows or an antivirus didn't allow the shortcut in the Start menu."));
     }
     if !desktop {
         let _ = std::fs::remove_file(desk);
     } else if !link(desk) {
-        left += "Windows or an antivirus didn't allow the shortcut on the desktop. ";
+        left.push(tr("Windows or an antivirus didn't allow the shortcut on the desktop."));
     }
-    Ok(left.trim_end().into())
+    Ok(sentences(&left))
 }
 
 fn register(dir: &Path, exe: &Path) -> std::io::Result<()> {
@@ -279,17 +280,14 @@ fn forget_problems(data: &Path, admin: bool) -> bool {
 /// Empties Seikatsu's data folder of what Seikatsu itself keeps. As administrator nothing behind a link is touched.
 /// Says what had to stay.
 fn forget(data: &Path, admin: bool) -> String {
-    let mut left = String::new();
     if !owned_folder(data, admin) {
         if std::fs::symlink_metadata(data).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
-            return left;
+            return String::new();
         }
-        return "The data folder may lead through a link. Its contents, including problems.txt, were left alone. ".into();
+        return tr("The data folder may lead through a link. Its contents, including problems.txt, were left alone.").into();
     }
     // First, while the folder is as Seikatsu left it.
-    if !forget_problems(data, admin) {
-        left += "The list of problems Seikatsu kept (the file problems.txt) couldn't be deleted. It names no apps, only what went wrong and when. ";
-    }
+    let list = if forget_problems(data, admin) { "" } else { tr("The list of problems Seikatsu kept (the file problems.txt) couldn't be deleted. It names no apps, only what went wrong and when.") };
     // A browser process may hold its cache a moment longer.
     for _ in 0..10 {
         let _ = std::fs::remove_dir_all(data.join("webview"));
@@ -303,10 +301,9 @@ fn forget(data: &Path, admin: bool) -> String {
         let _ = std::fs::remove_file(data.join(file));
     }
     let _ = std::fs::remove_dir(data);
-    if ["webview", "downloads", "settings.json", "releases.json"].iter().any(|f| data.join(f).exists()) {
-        left += &format!("Some of Seikatsu's own files couldn't be deleted. You can delete the folder {} yourself. ", data.display());
-    }
-    left
+    let some = ["webview", "downloads", "settings.json", "releases.json"].iter().any(|f| data.join(f).exists());
+    let files = if some { fill("Some of Seikatsu's own files couldn't be deleted. You can delete the folder {folder} yourself.", &[("folder", &data.display())]) } else { String::new() };
+    sentences(&[list, &files])
 }
 
 /// Removes Seikatsu and nothing else: the apps it installed stay. Its exe goes once it has closed.
@@ -315,17 +312,16 @@ pub fn uninstall() -> Result<String, String> {
     let data = crate::data_dir();
     if !removal_root(&dir()) || !["Problems", "webview", "downloads"].iter().all(|n| removal_root(&data.join(n))) {
         // Someone whose user folder was moved through a link ends up here too: tell them how to finish by hand.
-        return Err(format!(
-            "Seikatsu's folder {} or its data folder {} goes through a link or can't be read, so nothing was removed. \
+        return Err(fill(
+            "Seikatsu's folder {folder} or its data folder {data} goes through a link or can't be read, so nothing was removed. \
              Delete those folders yourself, then remove Seikatsu from Windows' app list.",
-            dir().display(),
-            data.display()
+            &[("folder", &dir().display()), ("data", &data.display())],
         ));
     }
     let admin = raised();
     // Before anything is gone: what stays behind a link would have no uninstaller any more.
     if !owned_folder(&dir(), admin) && !std::fs::symlink_metadata(dir()).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
-        return Err("The program folder may lead through a link. Check the folder before removing Seikatsu.".into());
+        return Err(tr("The program folder may lead through a link. Check the folder before removing Seikatsu.").into());
     }
     // This uninstaller may be the installed exe too, so it leaves itself out.
     let exe = dir().join(EXE);
@@ -337,7 +333,7 @@ pub fn uninstall() -> Result<String, String> {
         }
         std::thread::sleep(Duration::from_millis(150));
     }
-    let mut left = forget(&crate::data_dir(), admin);
+    let left = forget(&crate::data_dir(), admin);
     let _ = std::fs::remove_file(start_link());
     let _ = std::fs::remove_file(desktop_link());
     if test_dir().is_none() {
@@ -350,14 +346,12 @@ pub fn uninstall() -> Result<String, String> {
         let _ = std::fs::rename(&exe, std::env::temp_dir().join(format!("seikatsu-uninstalled-{}.tmp", std::process::id())));
     }
     let _ = std::fs::remove_dir(dir());
-    if exe.exists() {
-        left += &format!("Seikatsu's own file couldn't be deleted. You can delete the folder {} yourself. ", dir().display());
-    }
-    Ok(left.trim_end().into())
+    let own = if exe.exists() { fill("Seikatsu's own file couldn't be deleted. You can delete the folder {folder} yourself.", &[("folder", &dir().display())]) } else { String::new() };
+    Ok(sentences(&[&left, &own]))
 }
 
 pub fn launch() -> Result<(), String> {
-    quietly(|| Command::new(dir().join(EXE)).current_dir(dir()).spawn()).map(|_| ()).map_err(|e| format!("Couldn't open Seikatsu. {e}"))
+    quietly(|| Command::new(dir().join(EXE)).current_dir(dir()).spawn()).map(|_| ()).map_err(|e| fill("Couldn't open {app}. {why}", &[("app", &"Seikatsu"), ("why", &e)]))
 }
 
 /// Check before closing the app, changing registration or removing any shortcuts.

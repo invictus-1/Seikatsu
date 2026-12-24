@@ -81,6 +81,8 @@ pwsh tools/build.ps1
 
 This makes `dist/Seikatsu-Setup-<version>.exe`, which is both the setup and the app. To add an app, add one entry to `src-tauri/src/catalog.rs` and its icon to `ui/icons`, then run `python tools/page.py <folder>` to redraw this page's pictures. It and `tools/royal.py` need a copy of the [profile repository](https://github.com/invictus-1/invictus-1) in that folder; see the top of each script. For design work, run `python dev/serve.py` and open `http://localhost:4179/ui/index.html`, which uses made-up data.
 
+The texts stand in English in the code and are translated in `src-tauri/lang`, one file for each language. `cargo test` says which text a language is missing. `node dev/look.mjs` opens every page in every language, and with texts 40 % longer than the English ones, and says what is cut off.
+
 Updates are signed with `%USERPROFILE%\.seikatsu-release\update.key`. Keep a backup and never commit it: without it, installed copies can't accept updates.
 
 ## Licence

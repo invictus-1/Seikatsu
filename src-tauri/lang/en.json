@@ -1,0 +1,58 @@
+{
+  "All {n} apps are here and up to date.": [
+    "The app is here and up to date.",
+    "All {n} apps are here and up to date."
+  ],
+  "All {n} apps are installed.": [
+    "The app is installed.",
+    "All {n} apps are installed."
+  ],
+  "Double-click them one by one in the folder: {apps}.": [
+    "Double-click it in the folder: {apps}.",
+    "Double-click them one by one in the folder: {apps}."
+  ],
+  "Download {n} setups": [
+    "Download {n} setup",
+    "Download {n} setups"
+  ],
+  "Fetching {n} apps": [
+    "Fetching {n} app",
+    "Fetching {n} apps"
+  ],
+  "Get {n} apps": [
+    "Get {n} app",
+    "Get {n} apps"
+  ],
+  "Install {n} apps": [
+    "Install {n} app",
+    "Install {n} apps"
+  ],
+  "{have} of {n} apps are here. Pick more from the tray.": [
+    "{have} of {n} app is here. Pick more from the tray.",
+    "{have} of {n} apps are here. Pick more from the tray."
+  ],
+  "{n} apps selected": [
+    "{n} app selected",
+    "{n} apps selected"
+  ],
+  "{n} notes": [
+    "{n} note",
+    "{n} notes"
+  ],
+  "{n} setups for you": [
+    "{n} setup for you",
+    "{n} setups for you"
+  ],
+  "{n} to go": [
+    "{n} to go",
+    "{n} to go"
+  ],
+  "{n} updates ready": [
+    "{n} update ready",
+    "{n} updates ready"
+  ],
+  "{when}, {n} times": [
+    "{when}, {n} time",
+    "{when}, {n} times"
+  ]
+}

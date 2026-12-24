@@ -7,6 +7,7 @@ use crate::catalog::{self, App, Signed};
 use crate::problem_list::Problem;
 use crate::problems::Detail;
 use crate::trouble::{quietly, Fault};
+use crate::words::{fill, sentences, tr};
 use crate::{installed, releases, Hub};
 use serde::Serialize;
 use crate::webview2::publisher;
@@ -162,12 +163,12 @@ fn folder_in(base: &Path, id: &str) -> Result<PathBuf, Fault> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let dir = base.join("downloads").join(format!("{id}-{}-{stamp}", std::process::id()));
     let parent = dir.parent().unwrap();
-    std::fs::create_dir_all(parent).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't create the downloads folder. {e}")))?;
+    std::fs::create_dir_all(parent).map_err(|e| Fault::new(Problem::Disk, &e, fill("Couldn't create the downloads folder. {why}", &[("why", &e)])))?;
     // Only from Seikatsu's own folder down: above it, a user folder moved with a link is fine.
     if !crate::setup::real_below(base, &dir) {
-        return Err(Fault::new(Problem::Disk, Detail::None, "The downloads folder goes through a link."));
+        return Err(Fault::new(Problem::Disk, Detail::None, tr("The downloads folder goes through a link.")));
     }
-    std::fs::create_dir(&dir).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't make a folder for the download. {e}")))?;
+    std::fs::create_dir(&dir).map_err(|e| Fault::new(Problem::Disk, &e, fill("Couldn't make a folder for the download. {why}", &[("why", &e)])))?;
     Ok(dir)
 }
 
@@ -247,8 +248,10 @@ fn stopped(e: &std::io::Error) -> bool {
 }
 
 fn blocked(e: &std::io::Error) -> Fault {
-    Fault::new(Problem::Blocked, e, "Your antivirus or Windows stopped this setup before it started. Nothing was changed, and Seikatsu didn't start any others. \
-        Your antivirus can tell you what it found. Try again later, or ask on the app's GitHub page.")
+    Fault::new(Problem::Blocked, e, sentences(&[
+        tr("Your antivirus or Windows stopped this setup before it started. Nothing was changed, and Seikatsu didn't start any others."),
+        tr("Your antivirus can tell you what it found. Try again later, or ask on the app's GitHub page."),
+    ]))
 }
 
 /// Opens the finished download so that nobody can change it. An antivirus may be reading it just now, so this is tried
@@ -259,7 +262,7 @@ fn keep(file: &Path, most: Duration) -> Result<publisher::Checked, Fault> {
         match publisher::lock(file) {
             Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) && start.elapsed() < most => std::thread::sleep(Duration::from_millis(100)),
             Err(e) if stopped(&e) || e.kind() == std::io::ErrorKind::NotFound => return Err(blocked(&e)),
-            Err(e) => return Err(Fault::new(Problem::Disk, &e, "Couldn't keep the download safe. Try again.")),
+            Err(e) => return Err(Fault::new(Problem::Disk, &e, tr("Couldn't keep the download safe. Try again."))),
             Ok(held) => return Ok(held),
         }
     }
@@ -267,13 +270,13 @@ fn keep(file: &Path, most: Duration) -> Result<publisher::Checked, Fault> {
 
 /// Why a setup didn't start.
 fn unstarted(e: std::io::Error) -> Fault {
-    if stopped(&e) { blocked(&e) } else { Fault::new(Problem::SetupStart, &e, format!("Couldn't start the setup. {e}")) }
+    if stopped(&e) { blocked(&e) } else { Fault::new(Problem::SetupStart, &e, fill("Couldn't start the setup. {why}", &[("why", &e)])) }
 }
 
 /// Holds the file so nothing can swap it, and checks what is really on disk.
 fn hold(r: &Ready) -> Result<publisher::Checked, Fault> {
     if !crate::setup::real_below(&crate::data_dir(), &r.file) {
-        return Err(Fault::new(Problem::Disk, Detail::None, "Couldn't keep the download safe. Try again."));
+        return Err(Fault::new(Problem::Disk, Detail::None, tr("Couldn't keep the download safe. Try again.")));
     }
     let held = keep(&r.file, Duration::from_secs(2))?;
     let data = read_setup(&held.file, r.release.size)?;
@@ -288,9 +291,9 @@ fn hold(r: &Ready) -> Result<publisher::Checked, Fault> {
 fn read_setup(input: impl Read, expected: u64) -> Result<Vec<u8>, Fault> {
     // All at once: growing bit by bit, a setup of 120 MB takes twice that.
     let mut data = Vec::with_capacity(expected as usize + 1);
-    input.take(expected + 1).read_to_end(&mut data).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't read the download. {e}")))?;
+    input.take(expected + 1).read_to_end(&mut data).map_err(|e| Fault::new(Problem::Disk, &e, fill("Couldn't read the download. {why}", &[("why", &e)])))?;
     if data.len() as u64 != expected {
-        return Err(Fault::new(Problem::Refused, Detail::None, "The download changed size, so nothing was run."));
+        return Err(Fault::new(Problem::Refused, Detail::None, tr("The download changed size, so nothing was run.")));
     }
     Ok(data)
 }
@@ -301,11 +304,11 @@ fn not_older(r: &Ready, before: Option<&installed::Found>) -> Result<(), Fault> 
     let unknown = before.is_some_and(|b| !b.version.as_deref().is_some_and(releases::stable));
     let self_update = r.app.id == catalog::HUB.id;
     if unknown || !releases::stable(candidate) || (self_update && !releases::newer(candidate, env!("CARGO_PKG_VERSION"))) {
-        return Err(Fault::new(Problem::Refused, Detail::None, "Couldn't confirm a safe version to install, so nothing was run."));
+        return Err(Fault::new(Problem::Refused, Detail::None, tr("Couldn't confirm a safe version to install, so nothing was run.")));
     }
     match before.and_then(|b| b.version.as_deref()) {
         Some(v) if releases::newer(v, &r.release.version) => {
-            Err(Fault::new(Problem::Refused, Detail::None, "GitHub offers an older version than the one you have, so nothing was run."))
+            Err(Fault::new(Problem::Refused, Detail::None, tr("GitHub offers an older version than the one you have, so nothing was run.")))
         }
         _ => Ok(()),
     }
@@ -327,7 +330,7 @@ fn hand_over(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     let to = dir.join(&r.release.file);
     *yours = Some(dir);
     // Noted like any other download that couldn't be saved: only a few apps' setups are handed over.
-    std::fs::rename(&r.file, to).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't put the setup in its folder. Is it still running? {e}")))?;
+    std::fs::rename(&r.file, to).map_err(|e| Fault::new(Problem::Disk, &e, fill("Couldn't put the setup in its folder. Is it still running? {why}", &[("why", &e)])))?;
     Ok("yours")
 }
 
@@ -364,7 +367,7 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
         // Our own setup waits for this copy to go, replaces it and opens the new one.
         let mut own = quietly(|| setup.spawn()).map_err(unstarted)?;
         if !lasts(&mut own, Duration::from_millis(400)) {
-            return Err(Fault::new(Problem::SetupEnd, Detail::None, "Seikatsu's setup closed right away, so nothing was changed. Try again, or get it from Seikatsu's GitHub page."));
+            return Err(Fault::new(Problem::SetupEnd, Detail::None, tr("Seikatsu's setup closed right away, so nothing was changed. Try again, or get it from Seikatsu's GitHub page.")));
         }
         h.exit(0);
         // Until it has closed, this job stays in the line, so nothing else starts.
@@ -374,7 +377,7 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     let mut program = quietly(|| setup.spawn()).map_err(unstarted)?;
     let quiet = before.is_some() && !r.app.update.is_empty();
     let code = wait_for(&mut program, Duration::from_secs(300), || if quiet {
-        tell(h, r.app.id, "installing", 1.0, Some("This takes longer than usual. The setup may be waiting for something, or an antivirus is looking at it. It goes on by itself.".into()));
+        tell(h, r.app.id, "installing", 1.0, Some(tr("This takes longer than usual. The setup may be waiting for something, or an antivirus is looking at it. It goes on by itself.").into()));
     }).map_err(unstarted)?;
     // Some setups finish in a second process, so give the new version a moment to appear.
     for _ in 0..if code.success() { 32 } else { 4 } {
@@ -406,15 +409,18 @@ fn wait_for(program: &mut std::process::Child, long: Duration, mut say: impl FnM
 
 /// A setup ended, and the new version isn't there. `now`: the version that is, if the app is there at all.
 fn unchanged(app: &App, quiet: bool, code: Option<i32>, taken: bool, now: Option<String>) -> Result<&'static str, Fault> {
-    let is = match now {
-        Some(v) if v.is_empty() => format!("{} is still there", app.name),
-        Some(v) => format!("{} is still at version {v}", app.name),
-        None => format!("{} isn't installed now", app.name),
+    let (app_is, name) = (now.as_deref(), app.name);
+    let is = match app_is {
+        Some("") => fill("{app} is still there.", &[("app", &name)]),
+        Some(v) => fill("{app} is still at version {version}.", &[("app", &name), ("version", &v)]),
+        None => fill("{app} isn't installed now.", &[("app", &name)]),
     };
     if taken {
         // Checked and held until just now, and Seikatsu itself hasn't removed it yet.
-        return Err(Fault::new(Problem::Blocked, Detail::None, format!("Your antivirus took this setup away while it ran, so Seikatsu didn't start any others. {is}. \
-            Your antivirus can tell you what it found. Try again later, or ask on the app's GitHub page.")));
+        return Err(Fault::new(Problem::Blocked, Detail::None, sentences(&[
+            tr("Your antivirus took this setup away while it ran, so Seikatsu didn't start any others."), &is,
+            tr("Your antivirus can tell you what it found. Try again later, or ask on the app's GitHub page."),
+        ])));
     }
     // A window the person closed is not an error. A quiet setup that changed nothing is.
     if !quiet {
@@ -424,9 +430,14 @@ fn unchanged(app: &App, quiet: bool, code: Option<i32>, taken: bool, now: Option
         return Ok("open");
     }
     Err(Fault::new(Problem::SetupEnd, Detail::None, if code == Some(0) {
-        format!("The setup ended, but {is}. If that doesn't change in a moment, try again.")
+        let ended = match app_is {
+            Some("") => fill("The setup ended, but {app} is still there.", &[("app", &name)]),
+            Some(v) => fill("The setup ended, but {app} is still at version {version}.", &[("app", &name), ("version", &v)]),
+            None => fill("The setup ended, but {app} isn't installed now.", &[("app", &name)]),
+        };
+        sentences(&[&ended, tr("If that doesn't change in a moment, try again.")])
     } else {
-        format!("The setup couldn't finish. {is}. Try again, or get it from the app's GitHub page.")
+        sentences(&[tr("The setup couldn't finish."), &is, tr("Try again, or get it from the app's GitHub page.")])
     }))
 }
 

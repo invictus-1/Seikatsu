@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="hub.css">
 <link rel="stylesheet" href="motion.css">
 <link rel="stylesheet" href="royal.css">
+<link rel="stylesheet" href="languages.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -18,15 +19,15 @@
 
 <header class="bar" data-tauri-drag-region>
   <span class="bar-name" data-tauri-drag-region><b>生活</b> Seikatsu</span>
-  <div id="trays" role="tablist" aria-label="Which apps to show">
-    <button role="tab" class="bar-text" data-tray="apps" aria-controls="grid" aria-selected="true">Apps</button>
-    <button role="tab" class="bar-text" data-tray="extras" aria-controls="grid" aria-selected="false" tabindex="-1">Extras</button>
+  <div id="trays" role="tablist" data-label="Which apps to show">
+    <button role="tab" class="bar-text" data-tray="apps" aria-controls="grid" aria-selected="true" data-t="Apps"></button>
+    <button role="tab" class="bar-text" data-tray="extras" aria-controls="grid" aria-selected="false" tabindex="-1" data-t="Extras"></button>
   </div>
-  <button id="prefs-open" class="bar-text" aria-haspopup="dialog">Preferences</button>
+  <button id="prefs-open" class="bar-text" aria-haspopup="dialog" data-t="Preferences"></button>
   <div class="bar-win">
-    <button id="win-min" aria-label="Minimize"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button>
-    <button id="win-max" aria-label="Maximize"><svg viewBox="0 0 10 10"><path d="M1.5 1.5h7v7h-7z"/></svg></button>
-    <button id="win-close" aria-label="Close"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg></button>
+    <button id="win-min" data-label="Minimize"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button>
+    <button id="win-max" data-label="Maximize"><svg viewBox="0 0 10 10"><path d="M1.5 1.5h7v7h-7z"/></svg></button>
+    <button id="win-close" data-label="Close"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7"/></svg></button>
   </div>
 </header>
 
@@ -34,69 +35,70 @@
   <section id="side" aria-live="polite">
     <i class="slab" aria-hidden="true"></i>
     <div id="suite">
-      <button id="crest" aria-label="Check for updates" title="Check for updates"></button>
+      <button id="crest" data-label="Check for updates" data-title="Check for updates"></button>
       <h1 id="headline">Seikatsu</h1>
       <p id="subline"></p>
       <button id="main-act" class="gold"></button>
-      <button id="check" class="quiet">Check for updates</button>
+      <button id="check" class="quiet"></button>
       <p id="whisper" aria-hidden="true"></p>
     </div>
     <div id="detail" hidden></div>
     <div id="found" hidden></div>
-    <input id="seek" type="search" hidden placeholder="Search your Zakki notes" aria-label="Search your Zakki notes" maxlength="200" spellcheck="false" autocomplete="off">
+    <input id="seek" type="search" hidden data-hint="Search your Zakki notes" data-label="Search your Zakki notes" maxlength="200" spellcheck="false" autocomplete="off">
   </section>
-  <section id="grid" role="tabpanel" aria-label="Apps"></section>
+  <section id="grid" role="tabpanel"></section>
 </main>
 
 <div id="crashed" role="alert" hidden>
-  <p><b>Seikatsu didn't close properly last time.</b> What it knows about that is in Preferences, under Problems.</p>
-  <div class="row"><button id="crashed-close" class="quiet">Dismiss</button><button id="crashed-show" class="gold">Show me</button></div>
+  <p><b data-t="Seikatsu didn't close properly last time."></b><span class="next" data-t="What it knows about that is in Preferences, under Problems."></span></p>
+  <div class="row"><button id="crashed-close" class="quiet" data-t="Dismiss"></button><button id="crashed-show" class="gold" data-t="Show me"></button></div>
 </div>
 <div id="toast" role="status"></div>
 
 <dialog id="list" aria-labelledby="list-title" aria-describedby="list-sum">
-  <h2 id="list-title">Before you download</h2>
-  <ul id="list-apps" tabindex="0" aria-label="What will be downloaded"></ul>
+  <h2 id="list-title" data-t="Before you download"></h2>
+  <ul id="list-apps" tabindex="0" data-label="What will be downloaded"></ul>
   <p id="list-sum"></p>
   <p id="list-tight" hidden></p>
-  <div class="row"><button id="list-no" class="quiet">Not now</button><button id="list-yes" class="gold" autofocus>Download</button></div>
+  <div class="row"><button id="list-no" class="quiet" data-t="Not now"></button><button id="list-yes" class="gold" autofocus data-t="Download"></button></div>
 </dialog>
 <dialog id="reset-confirm" aria-labelledby="reset-title">
-  <h2 id="reset-title">Reset preferences?</h2>
-  <p>Replace the unreadable file with the original preferences. Your apps and their files stay as they are.</p>
+  <h2 id="reset-title" data-t="Reset preferences?"></h2>
+  <p data-t="Replace the unreadable file with the original preferences. Your apps and their files stay as they are."></p>
   <p id="reset-error" role="alert"></p>
-  <div class="row"><button id="reset-cancel" class="quiet" autofocus>Keep the file</button><button id="reset-yes" class="gold">Reset preferences</button></div>
+  <div class="row"><button id="reset-cancel" class="quiet" autofocus data-t="Keep the file"></button><button id="reset-yes" class="gold" data-t="Reset preferences"></button></div>
 </dialog>
 <dialog id="prefs" aria-labelledby="prefs-title">
-  <h2 id="prefs-title">Preferences</h2>
+  <h2 id="prefs-title" data-t="Preferences"></h2>
   <div id="reset-note" hidden>
-    <p>We couldn't read your preferences. Changes here last until you close Seikatsu. Your file is safe.</p>
-    <button id="reset-ask" class="quiet">Reset preferences…</button>
+    <p data-t="We couldn't read your preferences. Changes here last until you close Seikatsu. Your file is safe."></p>
+    <button id="reset-ask" class="quiet" data-t="Reset preferences…"></button>
   </div>
-  <fieldset id="themes"><legend>Theme</legend></fieldset>
-  <label class="switch"><input type="checkbox" id="p-check"><span>Check for updates when Seikatsu opens</span></label>
-  <label class="switch"><input type="checkbox" id="p-opening"><span>Play the opening</span></label>
-  <label class="switch"><input type="checkbox" id="p-motion"><span>Drifting dust, snow and other movement</span></label>
-  <label class="switch"><input type="checkbox" id="p-quiet"><span>Quieter backgrounds in Snow Country and Neon Rain</span></label>
+  <fieldset id="themes"><legend data-t="Theme"></legend></fieldset>
+  <label class="choice"><span data-t="Language"></span><select id="p-lang"></select></label>
+  <label class="switch"><input type="checkbox" id="p-check"><span data-t="Check for updates when Seikatsu opens"></span></label>
+  <label class="switch"><input type="checkbox" id="p-opening"><span data-t="Play the opening"></span></label>
+  <label class="switch"><input type="checkbox" id="p-motion"><span data-t="Drifting dust, snow and other movement"></span></label>
+  <label class="switch"><input type="checkbox" id="p-quiet"><span data-t="Quieter backgrounds in Snow Country and Neon Rain"></span></label>
   <p id="about-hub" class="small"></p>
-  <div class="row"><button id="hub-page" class="quiet">GitHub page</button><button id="problems-open" class="quiet" aria-haspopup="dialog">Problems</button><button id="prefs-close" class="gold">Done</button></div>
+  <div class="row"><button id="hub-page" class="quiet" data-t="GitHub page"></button><button id="problems-open" class="quiet" aria-haspopup="dialog" data-t="Problems"></button><button id="prefs-close" class="gold" data-t="Done"></button></div>
 </dialog>
 
 <dialog id="problems" aria-labelledby="problems-title">
-  <h2 id="problems-title" tabindex="-1">Problems</h2>
+  <h2 id="problems-title" tabindex="-1" data-t="Problems"></h2>
   <div id="problems-scroll" tabindex="0" role="group" aria-labelledby="problems-title">
-    <p class="intro">When something goes wrong, Seikatsu writes down what, in which part of it, and when, so it's easier to fix. It never writes down which apps you have or install, names of files or folders, or anything you type. The list stays on this PC, and Seikatsu removes entries older than 30 days. The same problem is written down only once in a few days, even if it happens more often.</p>
+    <p class="intro" data-t="When something goes wrong, Seikatsu writes down what, in which part of it, and when, so it's easier to fix. It never writes down which apps you have or install, names of files or folders, or anything you type. The list stays on this PC, and Seikatsu removes entries older than 30 days. The same problem is written down only once in a few days, even if it happens more often."></p>
     <p id="problems-none"></p>
     <ul id="problems-list"></ul>
     <div id="problems-whole">
-      <b id="report-title">Report</b>
-      <p class="fix">This is all that gets copied. Seikatsu never sends it: paste it wherever you ask for help.</p>
+      <b id="report-title" data-t="Report"></b>
+      <p class="fix" data-t="This is all that gets copied. Seikatsu never sends it: paste it wherever you ask for help."></p>
       <pre id="problems-report" tabindex="0" aria-labelledby="report-title"></pre>
     </div>
-    <label class="switch" id="problems-keep"><input type="checkbox" id="problems-on"><span>Keep a list of problems. Turning it off also deletes the list.</span></label>
-    <p id="problems-stuck" role="alert" hidden>That didn't work, so nothing has changed. Another program may be using the file with the list. Wait a moment and try again.</p>
+    <label class="switch" id="problems-keep"><input type="checkbox" id="problems-on"><span data-t="Keep a list of problems. Turning it off also deletes the list."></span></label>
+    <p id="problems-stuck" role="alert" hidden data-t="That didn't work, so nothing has changed. Another program may be using the file with the list. Wait a moment and try again."></p>
   </div>
-  <div class="row"><span id="problems-said" role="status"></span><button id="problems-clear" class="quiet">Delete all</button><button id="problems-copy" class="quiet">Copy report</button><button id="problems-close" class="gold">Done</button></div>
+  <div class="row"><span id="problems-said" role="status"></span><button id="problems-clear" class="quiet" data-t="Delete all"></button><button id="problems-copy" class="quiet" data-t="Copy report"></button><button id="problems-close" class="gold" data-t="Done"></button></div>
 </dialog>
 
 <div id="lid" aria-hidden="true"><i></i><i></i><div id="lid-crest"></div></div>

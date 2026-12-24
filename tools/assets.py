@@ -56,7 +56,7 @@ for weight in (500, 800):
     for part, short in (('latin', 'latin'), ('latin-ext', 'ext')):
         (out / f'mincho-{short}-{weight}.woff2').write_bytes(mincho(part).read_bytes())
 for weight in (400, 500, 600):
-    for part in ('latin', 'latin-ext'):
+    for part in ('latin', 'latin-ext', 'cyrillic'):
         (out / f'plex-{part}-{weight}.woff2').write_bytes((fonts / f'ibm-plex-sans/files/ibm-plex-sans-{part}-{weight}-normal.woff2').read_bytes())
 for package, name in (('shippori-mincho-b1', 'ShipporiMincho'), ('ibm-plex-sans', 'IBMPlexSans')):
     (out / f'OFL-{name}.txt').write_bytes((fonts / package / 'LICENSE').read_bytes())

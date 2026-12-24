@@ -16,6 +16,9 @@ mod releases;
 mod setup;
 mod trouble;
 mod webview2;
+mod words;
+#[cfg(test)]
+mod words_list;
 
 use catalog::{App, APPS, HUB};
 use problem_list::Problem;
@@ -28,6 +31,7 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use words::{fill, tr, Lang};
 
 /// Answers from GitHub are kept this long, so opening Seikatsu often doesn't use up the 60
 /// questions an hour GitHub allows a PC.
@@ -51,6 +55,9 @@ pub struct Prefs {
     place: Option<placement::Place>,
     /// One of ui/themes.js. The page falls back to the first for a name it doesn't know.
     theme: String,
+    /// `de` and the like. Empty: the same as Windows, and so is whatever isn't one of Seikatsu's languages.
+    #[serde(deserialize_with = "language")]
+    language: String,
     /// Settings from before 0.5 don't have this. See [`Prefs::moved`].
     #[serde(default)]
     royal: bool,
@@ -58,9 +65,15 @@ pub struct Prefs {
     paths: HashMap<String, String>,
 }
 
+/// A damaged language must not cost the other preferences.
+fn language<'a, D: serde::Deserializer<'a>>(from: D) -> Result<String, D::Error> {
+    let said = serde_json::Value::deserialize(from)?;
+    Ok(said.as_str().and_then(Lang::from_tag).map_or("", Lang::tag).into())
+}
+
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { protected: false, check_on_open: true, opening: true, motion: true, quiet_art: false, place: None, theme: "royal".into(), royal: true, paths: HashMap::new() }
+        Prefs { protected: false, check_on_open: true, opening: true, motion: true, quiet_art: false, place: None, theme: "royal".into(), language: String::new(), royal: true, paths: HashMap::new() }
     }
 }
 
@@ -83,18 +96,18 @@ impl Prefs {
 
     fn reset(&mut self, read: std::io::Result<Vec<u8>>, write: impl FnOnce(&Self) -> bool) -> Result<(), String> {
         if !self.protected {
-            return Err("Preferences are already available.".into());
+            return Err(tr("Preferences are already available.").into());
         }
         match read {
             Ok(bytes) if serde_json::from_slice::<Self>(&bytes).is_ok() =>
-                return Err("Your preferences are readable again. Reopen Seikatsu to use them.".into()),
+                return Err(tr("Your preferences are readable again. Reopen Seikatsu to use them.").into()),
             Err(e) if e.kind() != std::io::ErrorKind::NotFound =>
-                return Err("The file is still in use or unavailable. Nothing was replaced.".into()),
+                return Err(tr("The file is still in use or unavailable. Nothing was replaced.").into()),
             _ => {}
         }
         let defaults = Self::default();
         if !write(&defaults) {
-            return Err("Couldn't save preferences. Your old file is still there.".into());
+            return Err(tr("Couldn't save preferences. Your old file is still there.").into());
         }
         *self = defaults;
         Ok(())
@@ -138,7 +151,7 @@ impl Known {
         // is saved 55 minutes back, leaving five minutes on the normal clock.
         let waiting = !self.complete && self.asked != 0 && (FRESH - RETRY..FRESH).contains(&now.saturating_sub(self.asked));
         if force && (waiting || (self.failed != 0 && now.abs_diff(self.failed) < RETRY)) {
-            return Err("Some apps couldn't be checked just now. Try again in a few minutes.".into());
+            return Err(tr("Some apps couldn't be checked just now. Try again in a few minutes.").into());
         }
         Ok(now.abs_diff(self.asked) >= if force { JUST_ASKED } else { FRESH })
     }
@@ -275,9 +288,9 @@ fn card(hub: &Hub, app: &'static App) -> Card {
         id: app.id,
         kanji: app.kanji,
         name: app.name,
-        english: app.english,
-        about: app.about,
-        note: app.note,
+        english: tr(app.english),
+        about: tr(app.about),
+        note: tr(app.note),
         hand: app.by_hand,
         admin: app.admin,
         later: app.later << 20,
@@ -344,7 +357,7 @@ fn check(hub: State<Hub>, force: bool) -> Result<(), String> {
     }
     let answers: Vec<(&App, Result<Release, trouble::Fault>)> = std::thread::scope(|s| {
         let asks: Vec<_> = APPS.iter().chain([&HUB]).filter(|a| a.repo.is_some()).map(|a| (a, s.spawn(move || releases::latest(a)))).collect();
-        asks.into_iter().map(|(a, t)| (a, t.join().unwrap_or_else(|_| Err("Couldn't check.".into())))).collect()
+        asks.into_iter().map(|(a, t)| (a, t.join().unwrap_or_else(|_| Err(tr("Couldn't check.").into())))).collect()
     });
     let mut known = hub.known.lock().unwrap();
     let (mut problem, mut any) = (None, false);
@@ -364,7 +377,7 @@ fn check(hub: State<Hub>, force: bool) -> Result<(), String> {
     known.answered(now(), problem.is_none());
     save("releases.json", &*known);
     match problem {
-        Some((name, e)) if any => Err(format!("{name} couldn't be checked. {e}")),
+        Some((name, e)) if any => Err(fill("{app} couldn't be checked. {why}", &[("app", &name), ("why", &e)])),
         Some((_, e)) => Err(e),
         None => Ok(()),
     }
@@ -386,8 +399,8 @@ fn busy(hub: State<Hub>) -> bool {
 }
 
 fn get(hub: &Hub, id: &str) -> Result<(&'static App, installed::Found), String> {
-    let app = catalog::find(id).ok_or("Unknown app.")?;
-    Ok((app, hub.find(app).ok_or_else(|| format!("{} isn't installed any more.", app.name))?))
+    let app = catalog::find(id).ok_or_else(|| tr("Unknown app."))?;
+    Ok((app, hub.find(app).ok_or_else(|| fill("{app} isn't installed any more.", &[("app", &app.name)]))?))
 }
 
 #[tauri::command(async)]
@@ -402,7 +415,7 @@ fn open(hub: State<Hub>, id: String, settings: bool) -> Result<(), String> {
     }
     trouble::quietly(|| run.spawn()).map(|_| ()).map_err(|e| {
         trouble::no_app();
-        format!("Couldn't open {}. {e}", app.name)
+        fill("Couldn't open {app}. {why}", &[("app", &app.name), ("why", &e)])
     })
 }
 
@@ -430,7 +443,7 @@ fn close_app(hub: State<Hub>, id: String) -> Result<bool, String> {
 fn remove(hub: State<Hub>, id: String) -> Result<bool, String> {
     let (app, found) = get(&hub, &id)?;
     if trouble::raised() {
-        return Err("Open Installed apps in Windows Settings to remove an app.".into());
+        return Err(tr("Open Installed apps in Windows Settings to remove an app.").into());
     }
     match removal(&found)? {
         Removal::Run(exe, args) if local_program(&found.exe, &exe) => {
@@ -438,10 +451,10 @@ fn remove(hub: State<Hub>, id: String) -> Result<bool, String> {
             trouble::quietly(|| Command::new(exe).raw_arg(args).spawn()).and_then(|mut u| u.wait()).map(|_| true).map_err(|e| {
                 // No number: what Windows says can depend on the app.
                 trouble::note(Problem::Uninstaller, problems::Detail::None);
-                format!("Couldn't open {}'s uninstaller. {e}", app.name)
+                fill("Couldn't open {app}'s uninstaller. {why}", &[("app", &app.name), ("why", &e)])
             })
         }
-        Removal::Run(..) | Removal::Windows => shell_open("ms-settings:appsfeatures".as_ref()).then_some(false).ok_or_else(|| "Open the Apps list in Windows Settings.".into()),
+        Removal::Run(..) | Removal::Windows => shell_open("ms-settings:appsfeatures".as_ref()).then_some(false).ok_or_else(|| tr("Open the Apps list in Windows Settings.").into()),
     }
 }
 
@@ -471,7 +484,7 @@ enum Removal {
 /// Windows' entry for an app can be stale or point at another program. Its uninstaller only runs when it sits in the
 /// folder of the app that was found, or below it; otherwise Windows' app list opens.
 fn removal(found: &installed::Found) -> Result<Removal, String> {
-    let cmd = found.uninstall.as_deref().ok_or("Windows has no uninstaller for this app.")?;
+    let cmd = found.uninstall.as_deref().ok_or_else(|| tr("Windows has no uninstaller for this app."))?;
     let Some((exe, args)) = installed::split_command(cmd) else { return Ok(Removal::Windows) };
     let Some(home) = found.exe.parent() else { return Ok(Removal::Windows) };
     // Both full drive paths, no `..`, no shares, no streams: then folder by folder, case ignored.
@@ -507,22 +520,28 @@ fn page(id: String) {
 /// Shows the folder with the setups that are the person's to start.
 #[tauri::command(async)]
 fn show_setups(hub: State<Hub>) -> Result<(), String> {
-    let dir = hub.queue.handed().filter(|d| d.is_dir()).ok_or("The setup is gone. Update it again.")?;
+    let dir = hub.queue.handed().filter(|d| d.is_dir()).ok_or_else(|| tr("The setup is gone. Update it again."))?;
     shell_open(dir.as_ref());
     Ok(())
 }
 
 #[tauri::command]
-fn set_prefs(hub: State<Hub>, check_on_open: bool, opening: bool, motion: bool, quiet_art: bool, theme: String) -> Result<(), String> {
+fn set_prefs(hub: State<Hub>, check_on_open: bool, opening: bool, motion: bool, quiet_art: bool, theme: String, language: Option<String>) -> Result<(), String> {
     let mut p = hub.prefs.lock().unwrap();
     (p.check_on_open, p.opening, p.motion, p.quiet_art, p.theme) = (check_on_open, opening, motion, quiet_art, theme);
-    p.store(|p| save("settings.json", p)).then_some(()).ok_or_else(|| "Couldn't save preferences. Changes are temporary.".into())
+    if let Some(tag) = language {
+        p.language = Lang::from_tag(&tag).map_or("", Lang::tag).into();
+        words::speak(Lang::from_tag(&p.language));
+    }
+    p.store(|p| save("settings.json", p)).then_some(()).ok_or_else(|| tr("Couldn't save preferences. Changes are temporary.").into())
 }
 
 #[tauri::command]
 fn reset_prefs(hub: State<Hub>) -> Result<(), String> {
     let mut p = hub.prefs.lock().unwrap();
-    p.reset(std::fs::read(data_dir().join("settings.json")), |p| save("settings.json", p))
+    p.reset(std::fs::read(data_dir().join("settings.json")), |p| save("settings.json", p))?;
+    words::speak(None);
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -546,7 +565,7 @@ fn setup_info(hub: State<Hub>, mode: State<setup::Mode>) -> SetupInfo {
 #[tauri::command(async)]
 fn setup_run(mode: State<setup::Mode>, desktop: bool) -> Result<String, String> {
     match *mode {
-        setup::Mode::Hub => Err("This copy isn't a setup.".into()),
+        setup::Mode::Hub => Err(tr("This copy isn't a setup.").into()),
         // What had to stay, or nothing.
         setup::Mode::Uninstall => setup::uninstall(),
         _ => setup::install(desktop, *mode == setup::Mode::Update),
@@ -631,15 +650,21 @@ fn main() {
         use windows_sys::Win32::System::LibraryLoader::{SetDefaultDllDirectories, LOAD_LIBRARY_SEARCH_SYSTEM32};
         unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
     }
+    // Only Windows' language until the preferences are read. A setup keeps to that.
+    words::speak(None);
     // All modes work with this user's files, registrations and shortcuts.
     if trouble::raised() {
         webview2::normal_start();
         return;
     }
+    let is_hub = mode == setup::Mode::Hub;
+    let prefs = Prefs::from_file(std::fs::read(data_dir().join("settings.json")));
+    if is_hub {
+        words::speak(Lang::from_tag(&prefs.language));
+    }
     if !webview2::ensure("Seikatsu", false) {
         std::process::exit(1);
     }
-    let is_hub = mode == setup::Mode::Hub;
     let mut builder = tauri::Builder::default();
     if is_hub {
         if std::env::var_os("SEIKATSU_DATA").is_none() {
@@ -676,7 +701,6 @@ fn main() {
             }
         });
     }
-    let prefs = Prefs::from_file(std::fs::read(data_dir().join("settings.json")));
     if prefs.protected {
         UNREAD.store(true, SeqCst);
     }
@@ -696,7 +720,7 @@ fn main() {
     builder
         .manage(Hub { prefs: Mutex::new(prefs), known: Mutex::new(load("releases.json")), queue: Default::default() })
         .manage(mode)
-        .invoke_handler(tauri::generate_handler![placement::reveal, view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, show_setups, set_prefs, reset_prefs, setup_info, setup_run, setup_launch, trouble::problem_log, trouble::clear_problems, trouble::record_problems, trouble::ended_badly, trouble::page_problem])
+        .invoke_handler(tauri::generate_handler![placement::reveal, words::words, view, check, start, cancel, busy, open, close_app, notes::find_notes, notes::open_note, remove, page, show_setups, set_prefs, reset_prefs, setup_info, setup_run, setup_launch, trouble::problem_log, trouble::clear_problems, trouble::record_problems, trouble::ended_badly, trouble::page_problem])
         .setup(move |app| {
             if is_hub {
                 trouble::start();
@@ -706,8 +730,8 @@ fn main() {
             }
             let (url, title, w, h) = match mode {
                 setup::Mode::Hub => ("index.html", "Seikatsu", 1200.0, 780.0),
-                setup::Mode::Uninstall => ("setup.html", "Uninstall Seikatsu", 860.0, 540.0),
-                _ => ("setup.html", "Seikatsu Setup", 860.0, 540.0),
+                setup::Mode::Uninstall => ("setup.html", tr("Uninstall Seikatsu"), 860.0, 540.0),
+                _ => ("setup.html", tr("Seikatsu Setup"), 860.0, 540.0),
             };
             let data = if is_hub { data_dir().join("webview") } else { setup::browser_folder(&std::env::temp_dir()) };
             // Right after its processes were ended, WebView2 can refuse a window for some seconds.
@@ -771,6 +795,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A language that is damaged or not one of Seikatsu's counts as "same as Windows" and costs no other preference.
+    #[test]
+    fn the_language_is_kept_and_a_damaged_one_is_windows() {
+        for (written, kept) in [(r#""ja""#, "ja"), (r#""""#, ""), (r#""tlh""#, ""), ("7", ""), ("null", ""), (r#"["de"]"#, "")] {
+            let p = Prefs::from_file(Ok(format!(r#"{{ "theme": "lacquer", "royal": true, "language": {written} }}"#).into_bytes()));
+            assert_eq!((p.language.as_str(), p.theme.as_str(), p.protected), (kept, "lacquer", false), "{written}");
+            let again: Prefs = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+            assert_eq!(again.language, kept);
+        }
+        assert_eq!(Prefs::from_file(Ok(b"{}".to_vec())).language, "", "from before there were languages");
+    }
 
     #[test]
     fn a_window_that_is_refused_is_tried_again() {
