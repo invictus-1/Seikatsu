@@ -153,25 +153,26 @@ pub(crate) mod publisher {
         _dir: File,
     }
 
-    pub(crate) fn lock(path: &Path) -> Option<Checked> {
+    pub(crate) fn lock(path: &Path) -> std::io::Result<Checked> {
         const OPEN_REPARSE_POINT: u32 = 0x00200000;
         const BACKUP_SEMANTICS: u32 = 0x02000000;
         const REPARSE_POINT: u32 = 0x400;
-        let parent = path.parent()?;
+        let linked = || std::io::Error::other("a link or a folder");
+        let parent = path.parent().ok_or_else(linked)?;
         let dir = OpenOptions::new().access_mode(0).share_mode(3)
-            .custom_flags(OPEN_REPARSE_POINT | BACKUP_SEMANTICS).open(parent).ok()?;
-        let md = dir.metadata().ok()?;
-        if !md.is_dir() || md.file_attributes() & REPARSE_POINT != 0 { return None; }
-        let path = dunce::canonicalize(parent).ok()?.join(path.file_name()?);
+            .custom_flags(OPEN_REPARSE_POINT | BACKUP_SEMANTICS).open(parent)?;
+        let md = dir.metadata()?;
+        if !md.is_dir() || md.file_attributes() & REPARSE_POINT != 0 { return Err(linked()); }
+        let path = dunce::canonicalize(parent)?.join(path.file_name().ok_or_else(linked)?);
         let file = OpenOptions::new().read(true).share_mode(1)
-            .custom_flags(OPEN_REPARSE_POINT).open(&path).ok()?;
-        let md = file.metadata().ok()?;
-        if !md.is_file() || md.file_attributes() & REPARSE_POINT != 0 { return None; }
-        Some(Checked { path, file, _dir: dir })
+            .custom_flags(OPEN_REPARSE_POINT).open(&path)?;
+        let md = file.metadata()?;
+        if !md.is_file() || md.file_attributes() & REPARSE_POINT != 0 { return Err(linked()); }
+        Ok(Checked { path, file, _dir: dir })
     }
 
     pub(super) fn check(path: &Path) -> Option<Checked> {
-        lock(path).filter(|held| trusted(&held.path, &held.file))
+        lock(path).ok().filter(|held| trusted(&held.path, &held.file))
     }
 
     #[cfg(test)]

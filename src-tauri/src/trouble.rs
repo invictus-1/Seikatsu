@@ -47,6 +47,10 @@ impl Fault {
         &self.text
     }
 
+    pub fn is(&self, problem: Problem) -> bool {
+        self.about.as_ref().is_some_and(|(p, _)| *p == problem)
+    }
+
     /// Notes it if it belongs in the log, and gives the words for the screen.
     #[track_caller]
     pub fn told(self) -> String {

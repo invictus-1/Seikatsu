@@ -37,6 +37,8 @@ crate::problems! {
     SetupStart = 30, "Installing", "A setup couldn't be started.", "Try it again. An antivirus may have stopped it.";
     SetupEnd = 31, "Installing", "A setup ended without finishing.", "Try it again, or get it from the app's page on GitHub.";
 
+    Blocked = 32, "Installing", "An antivirus or Windows stopped a setup, so no others were started.", "Look at what your antivirus says about it. Seikatsu can fetch the setup again later.";
+
     App = 40, "One of your apps", "It couldn't be started, or didn't answer.", "Open it from the Start menu. If that fails too, install it again.";
     Uninstaller = 41, "Uninstalling an app", "Its uninstaller couldn't be started.", "Use Installed apps in Windows' settings.";
     Shell = 42, "Opening a page or a folder", "Windows couldn't open it.", "Check that Windows has a standard browser.";

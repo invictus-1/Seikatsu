@@ -38,7 +38,7 @@ function toast(text) {
   $('toast').textContent = text;
   $('toast').classList.add('on');
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => $('toast').classList.remove('on'), 5200);
+  toast.t = setTimeout(() => $('toast').classList.remove('on'), Math.max(5200, text.length * 55)); // time to read it
 }
 const attempt = (p) => Promise.resolve(p).catch((e) => toast(String(e)));
 

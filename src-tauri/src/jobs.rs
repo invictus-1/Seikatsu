@@ -44,6 +44,15 @@ impl Queue {
     pub fn is_busy(&self) -> bool {
         !self.busy.lock().unwrap().is_empty()
     }
+    /// An antivirus that stops one setup may judge by who started it, and take away everything else that Seikatsu starts
+    /// next, or Seikatsu itself (2026-12-08 and 2026-12-23). So after a setup was stopped, nothing that waits is started.
+    fn after(&self, e: &Fault) {
+        if e.is(Problem::Blocked) {
+            for (_, stop) in self.busy.lock().unwrap().iter() {
+                stop.store(true, Ordering::Relaxed);
+            }
+        }
+    }
     pub fn cancel(&self, id: &str) {
         if let Some((_, stop)) = self.busy.lock().unwrap().iter().find(|(i, _)| *i == id) {
             stop.store(true, Ordering::Relaxed);
@@ -70,6 +79,7 @@ fn end(h: &AppHandle, id: &'static str, phase: &'static str, error: Option<Strin
 
 /// Ends a job that went wrong. Everything comes through here, so that the log's place tells nothing about the app.
 fn failed(h: &AppHandle, id: &'static str, e: Fault) {
+    h.state::<Hub>().queue.after(&e);
     if e.text() == releases::CANCELLED {
         end(h, id, "cancelled", None);
     } else {
@@ -159,13 +169,43 @@ fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Read
     }
 }
 
+/// Windows' own words for "I didn't let this run": an antivirus found something (225) or took the file (226), a rule of
+/// this PC (1260), Smart App Control (4551), or no access to a setup that Seikatsu itself has just written.
+/// Anything else is an ordinary failure.
+fn stopped(e: &std::io::Error) -> bool {
+    matches!(e.raw_os_error(), Some(5 | 225 | 226 | 1260 | 4551))
+}
+
+fn blocked(e: &std::io::Error) -> Fault {
+    Fault::new(Problem::Blocked, e, "Your antivirus or Windows stopped this setup before it started. Nothing was changed, and Seikatsu didn't start any others. \
+        Your antivirus can tell you what it found. Try again later, or ask on the app's GitHub page.")
+}
+
+/// Opens the finished download so that nobody can change it. An antivirus may be reading it just now, so this is tried
+/// for a moment. The file was there when the download ended: if it is gone, something took it away.
+fn keep(file: &Path, most: Duration) -> Result<publisher::Checked, Fault> {
+    let start = Instant::now();
+    loop {
+        match publisher::lock(file) {
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) && start.elapsed() < most => std::thread::sleep(Duration::from_millis(100)),
+            Err(e) if stopped(&e) || e.kind() == std::io::ErrorKind::NotFound => return Err(blocked(&e)),
+            Err(e) => return Err(Fault::new(Problem::Disk, &e, "Couldn't keep the download safe. Try again.")),
+            Ok(held) => return Ok(held),
+        }
+    }
+}
+
+/// Why a setup didn't start.
+fn unstarted(e: std::io::Error) -> Fault {
+    if stopped(&e) { blocked(&e) } else { Fault::new(Problem::SetupStart, &e, format!("Couldn't start the setup. {e}")) }
+}
+
 /// Holds the file so nothing can swap it, and checks what is really on disk.
 fn hold(r: &Ready) -> Result<publisher::Checked, Fault> {
-    let changed = || Fault::new(Problem::Disk, Detail::None, "Couldn't keep the download safe. Try again.");
     if !crate::setup::real_below(&crate::data_dir(), &r.file) {
-        return Err(changed());
+        return Err(Fault::new(Problem::Disk, Detail::None, "Couldn't keep the download safe. Try again."));
     }
-    let held = publisher::lock(&r.file).ok_or_else(changed)?;
+    let held = keep(&r.file, Duration::from_secs(2))?;
     let data = read_setup(&held.file, r.release.size)?;
     releases::verify(r.app, &r.release, &data, r.sig.as_deref())?;
     releases::right_version(r.app, &r.release, &held.path)?;
@@ -237,7 +277,6 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     if before.is_some() {
         setup.args(r.app.update);
     }
-    let unstarted = |e: std::io::Error| Fault::new(Problem::SetupStart, &e, format!("Couldn't start the setup. {e}"));
     if r.app.id == catalog::HUB.id {
         // Our own setup waits for this copy to go, replaces it and opens the new one.
         quietly(|| setup.spawn()).map_err(unstarted)?;
@@ -273,7 +312,44 @@ mod tests {
         let expected = std::fs::read(&path).unwrap();
         assert_eq!(read_setup(&held.file, expected.len() as u64).unwrap(), expected);
         assert!(std::fs::OpenOptions::new().write(true).open(&held.path).is_err());
-        assert!(publisher::lock(path.parent().unwrap()).is_none());
+        assert!(publisher::lock(path.parent().unwrap()).is_err());
+    }
+
+    /// Made-up files only.
+    #[test]
+    fn a_setup_the_antivirus_took_is_told_from_any_other_failure() {
+        let quick = Duration::from_millis(250);
+        let dir = std::env::temp_dir().join(format!("seikatsu-taken-{}-{}", std::process::id(), crate::now()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Kura-Setup-1.0.0.exe");
+        // It was there when the download ended, and now it isn't.
+        assert!(keep(&file, quick).err().unwrap().is(Problem::Blocked));
+        // Another program writes to it: an ordinary failure, once the moment is over.
+        std::fs::write(&file, b"sample").unwrap();
+        let busy = std::fs::File::options().write(true).open(&file).unwrap();
+        assert!(keep(&file, quick).err().unwrap().is(Problem::Disk));
+        // It lets go within that moment.
+        let let_go = std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(300)); drop(busy); });
+        assert!(keep(&file, Duration::from_secs(20)).is_ok());
+        let_go.join().unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        for (code, taken) in [(5, true), (225, true), (226, true), (1260, true), (4551, true), (2, false), (32, false), (112, false), (193, false), (740, false)] {
+            let e = unstarted(std::io::Error::from_raw_os_error(code));
+            assert_eq!(e.is(Problem::Blocked), taken, "{code}");
+            assert!(taken == e.text().contains("Nothing was changed"), "{code}");
+        }
+    }
+
+    #[test]
+    fn after_a_blocked_setup_nothing_else_is_started() {
+        let q = Queue::default();
+        *q.busy.lock().unwrap() = vec![("kura", Default::default()), ("doga", Default::default())];
+        let left = || q.busy.lock().unwrap().iter().filter(|(_, stop)| !stop.load(Ordering::Relaxed)).count();
+        q.after(&Fault::new(Problem::SetupEnd, Detail::None, "x"));
+        q.after(&Fault::new(Problem::Cut, Detail::None, "x"));
+        assert_eq!(left(), 2);
+        q.after(&unstarted(std::io::Error::from_raw_os_error(225)));
+        assert_eq!(left(), 0);
     }
 
     #[test]
