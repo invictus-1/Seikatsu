@@ -154,13 +154,38 @@ fn restart(out: &mut File) -> std::io::Result<()> {
 
 /// Retry on the same open handle. A moved directory cannot redirect a retry.
 pub fn download(r: &Release, mut out: File, mut step: impl FnMut(f64) -> bool) -> Result<(), Fault> {
-    for pause in [1, 3] {
-        match fetch(r, &mut out, &mut step) {
-            Err(e) if e.text() != CANCELLED => std::thread::sleep(Duration::from_secs(pause)),
+    stubborn([1, 3], || fetch(r, &mut out, &mut step))
+}
+
+/// Tries again only where that can help: a broken connection, or GitHub stumbling. Not with a full disk.
+fn stubborn(pauses: [u64; 2], mut attempt: impl FnMut() -> Result<(), Fault>) -> Result<(), Fault> {
+    for pause in pauses {
+        match attempt() {
+            Err(e) if [Problem::Reach, Problem::Web, Problem::Cut].into_iter().any(|p| e.is(p)) => std::thread::sleep(Duration::from_secs(pause)),
             done => return done,
         }
     }
-    fetch(r, &mut out, &mut step)
+    attempt()
+}
+
+/// How many bytes are free for this person on the drive with `dir`. Nothing if Windows doesn't say.
+pub fn free_space(dir: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    let dir: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+    let mut free = 0;
+    let said = unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(dir.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
+    (said != 0).then_some(free)
+}
+
+/// Said before the download, not in the middle of it. The setup needs about as much again to unpack.
+pub fn room(free: Option<u64>, size: u64) -> Result<(), Fault> {
+    let mb = |n: u64| n.div_ceil(1 << 20);
+    let need = size.saturating_mul(2);
+    match free {
+        Some(free) if free < need => Err(Fault::new(Problem::Disk, Detail::None,
+            format!("There isn't enough room on the disk. This needs about {} MB, and {} MB are free. Nothing was downloaded.", mb(need), free >> 20))),
+        _ => Ok(()),
+    }
 }
 
 fn fetch(r: &Release, out: &mut File, step: &mut impl FnMut(f64) -> bool) -> Result<(), Fault> {
@@ -274,6 +299,22 @@ mod tests {
         let unsigned = App { signed: Signed::No, ..crate::catalog::HUB };
         let r = Release { sha256: format!("{:x}", Sha256::digest(b"sample")), ..Default::default() };
         assert!(verify(&unsigned, &r, b"sample", None).is_err());
+    }
+
+    #[test]
+    fn a_full_disk_is_said_once_and_before_the_download() {
+        let mut tries = 0;
+        let mut fails = |problem: Problem| { tries = 0; let r = stubborn([0, 0], || { tries += 1; Err(Fault::new(problem, Detail::None, "x")) }); assert!(r.is_err()); tries };
+        assert_eq!([Problem::Disk, Problem::Answer, Problem::Limit, Problem::Refused].map(&mut fails), [1; 4]);
+        assert_eq!([Problem::Cut, Problem::Reach, Problem::Web].map(&mut fails), [3; 3]);
+        let mut tries = 0;
+        assert!(stubborn([0, 0], || { tries += 1; Err(CANCELLED.into()) }).is_err() && tries == 1);
+        let mb = 1 << 20;
+        let e = room(Some(50 * mb), 120 * mb).unwrap_err();
+        assert!(e.is(Problem::Disk) && e.text().contains("240 MB") && e.text().contains("50 MB"), "{}", e.text());
+        assert!(room(Some(240 * mb), 120 * mb).is_ok() && room(None, 120 * mb).is_ok());
+        assert!(free_space(&std::env::temp_dir()).is_some_and(|n| n > 0));
+        assert_eq!(free_space(Path::new(r"C:\no such folder\at all")), None);
     }
 
     #[test]

@@ -208,9 +208,13 @@ fn fetch(h: &AppHandle, app: &'static App, turn: Arc<Turn>) -> Result<Ready, Fau
     tell(h, app.id, "downloading", 0.0, None);
     let release = releases::latest(app)?;
     h.state::<Hub>().remember(app.id, &release);
-    let file = folder(app.id)?.join(&release.file);
+    let dir = folder(app.id)?;
+    let file = dir.join(&release.file);
     let mut last = Instant::now();
-    let out = releases::new_download(&file)?;
+    // Whatever stops it here, the empty folder goes again.
+    let out = releases::room(releases::free_space(&dir), release.size).and_then(|()| releases::new_download(&file)).inspect_err(|_| {
+        let _ = std::fs::remove_dir(&dir);
+    })?;
     let got = releases::download(&release, out, |pct| {
         if last.elapsed() > Duration::from_millis(60) {
             last = Instant::now();
