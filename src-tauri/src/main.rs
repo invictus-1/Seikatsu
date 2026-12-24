@@ -738,10 +738,11 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Seikatsu couldn't start")
         .run(move |app, event| {
-            if is_hub && matches!(&event, tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { .. }, .. }
+            // Also each time the window is left: Windows ends Seikatsu at a shutdown without asking it to close.
+            if is_hub && matches!(&event, tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Focused(false), .. }
                 | tauri::RunEvent::ExitRequested { .. }) {
                 placement::remember(app);
-                if matches!(&event, tauri::RunEvent::WindowEvent { .. }) {
+                if matches!(&event, tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { .. }, .. }) {
                     closing();
                 }
             }

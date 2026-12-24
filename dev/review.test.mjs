@@ -12,6 +12,12 @@ test('an elevated start stops before WebView, cleanup, settings and app discover
   assert.match(startup, /if trouble::raised\(\) \{[^}]*return;/);
 });
 
+test('the place of the window is kept each time it is left, but only its X counts as closing', () => {
+  const events = main.slice(main.indexOf('.run(move |app, event|'), main.indexOf('if let tauri::RunEvent::Exit = event'));
+  assert.match(events, /WindowEvent::Focused\(false\)[^{]*, \.\. \}[\s\S]*placement::remember\(app\);/);
+  assert.match(events, /if matches!\(&event, tauri::RunEvent::WindowEvent \{ event: tauri::WindowEvent::CloseRequested \{ \.\. \}, \.\. \}\) \{\s*closing\(\);/);
+});
+
 test('clearing a query also removes the old note previews', () => {
   const start = app.indexOf('let turn = 0;');
   const fields = { seek: { value: '' }, found: { textContent: 'paper lantern', replaceChildren() { this.textContent = ''; } } };
