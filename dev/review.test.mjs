@@ -6,6 +6,15 @@ import { runInNewContext } from 'node:vm';
 const source = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const main = source('src-tauri/src/main.rs');
 const app = source('ui/app.js');
+// The words of the page, in English until a test learns another language.
+const address = (text) => `data:text/javascript;base64,${Buffer.from(text).toString('base64')}`, WORDS = address(source('ui/words.js'));
+const { learn, LANGUAGES, ...words } = await import(WORDS);
+const table = (lang) => JSON.parse(source(`src-tauri/lang/${lang}.json`));
+const speak = (lang) => {
+  globalThis.document = { documentElement: {}, querySelectorAll: () => [] };
+  learn({ lang, table: lang === 'en' ? {} : table(lang), en: table('en') });
+};
+speak('en');
 
 test('an elevated start stops before WebView, cleanup, settings and app discovery', () => {
   const startup = main.slice(main.indexOf('fn main()'), main.indexOf('if !webview2::ensure'));
@@ -21,7 +30,7 @@ test('the place of the window is kept each time it is left, but only its X count
 test('clearing a query also removes the old note previews', () => {
   const start = app.indexOf('let turn = 0;');
   const fields = { seek: { value: '' }, found: { textContent: 'paper lantern', replaceChildren() { this.textContent = ''; } } };
-  runInNewContext(app.slice(start, app.indexOf('const forget =', start)) + '\nseek();', {
+  runInNewContext(app.slice(start, app.indexOf('const forget =', start)) + '\nseek();', { ...words,
     $: id => fields[id], clearTimeout, paintDetail() {}, found: {},
   });
   assert.equal(fields.found.textContent, '');
@@ -34,7 +43,7 @@ test('only a complete check says everything is up to date', () => {
     const apps = [{ id: 'demo', here: true, installed: '1.0.0', latest }];
     if (more) apps.push({ id: 'other', here: false, installed: null, latest: '2.0.0' });
     apps.push({ id: 'small', extra: true, name: 'Small', here: false, installed: null, latest: '1.0.0' });
-    runInNewContext(state + '\npaintSuite();', {
+    runInNewContext(state + '\npaintSuite();', { ...words,
       $: id => nodes[id] ??= {}, checking, tray, own: null, crest() {}, now: () => ({ id: 'royal' }),
       picked: new Set(), updates: () => [], yours: () => [], working: () => false,
       view: { asked: 1, complete, apps },
@@ -56,7 +65,7 @@ test('only a complete check says everything is up to date', () => {
 test("Seikatsu's own update shows how far it is, and nothing else begins meanwhile", () => {
   const nodes = { crest: { dataset: {}, classList: { toggle() {} } }, trays: { children: [] } }, calls = [];
   let hear, busy = false;
-  const context = {
+  const context = { ...words,
     $: id => nodes[id] ??= {}, checking: false, tray: 'apps', own: null, crest() {}, now: () => ({ id: 'royal' }), jobs: new Map(), picked: new Set(),
     updates: () => [], yours: () => [], working: () => busy, current: () => true, onTray: () => context.view.apps, suite: () => context.view.apps, plural: (n) => `${n}`,
     view: { hubUpdate: '2.0.0', apps: [{ id: 'demo', name: 'Demo', here: true }] }, WORKING: ['queued', 'downloading', 'checking', 'ready', 'installing'],
@@ -84,7 +93,7 @@ test("Seikatsu's own update shows how far it is, and nothing else begins meanwhi
 });
 
 test('an answer that comes too late does not replace a newer one', async () => {
-  const waiting = [], context = { view: { apps: [] }, call: () => new Promise((r) => waiting.push(r)), $: () => ({ value: '' }), found: null, forget() {}, picked: new Set(), jobs: new Map(), paint() {} };
+  const waiting = [], context = { ...words, view: { apps: [] }, call: () => new Promise((r) => waiting.push(r)), $: () => ({ value: '' }), found: null, forget() {}, picked: new Set(), jobs: new Map(), paint() {} };
   runInNewContext(app.slice(app.indexOf('let asked = 0;'), app.indexOf('async function check(force)')), context);
   const both = [context.refresh(), context.refresh()];
   waiting[1]({ apps: [], is: 'new' });
@@ -95,7 +104,7 @@ test('an answer that comes too late does not replace a newer one', async () => {
 });
 
 test('the list before a download comes from 200 MB on, or when an administrator is needed', async () => {
-  const { plan } = await import(`data:text/javascript,${encodeURIComponent(source('ui/list.js'))}`);
+  const { plan } = await import(address(source('ui/list.js').replace('./words.js', WORDS)));
   const MB = 1048576, a = (more) => ({ name: 'Demo', size: 10 * MB, later: 0, here: false, hand: false, admin: false, ...more });
   assert.equal(plan([a()]).ask, false);
   assert.equal(plan([a({ size: 199 * MB })]).ask, false);
@@ -119,7 +128,7 @@ test('the list before a download comes from 200 MB on, or when an administrator 
 
 test('nothing starts before the list is answered, and "Not now" changes nothing', () => {
   const calls = [], node = () => ({ listeners: {}, addEventListener(t, f) { this.listeners[t] = f; }, replaceChildren() {}, close() { this.open = false; }, showModal() { this.open = true; } }), nodes = {};
-  const context = { $: (id) => nodes[id] ??= node(), own: null, plan: () => ({ ask: true, rows: [], sum: '', tight: '' }), view: { apps: [{ id: 'demo' }] }, picked: new Set(['demo']), jobs: new Map(),
+  const context = { ...words, $: (id) => nodes[id] ??= node(), own: null, plan: () => ({ ask: true, rows: [], sum: '', tight: '' }), view: { apps: [{ id: 'demo' }] }, picked: new Set(['demo']), jobs: new Map(),
     paint() {}, attempt() {}, make() {}, call: (...c) => calls.push(c) };
   runInNewContext(app.slice(app.indexOf('function get(ids, sure'), app.indexOf("T.event.listen('job'")), context);
   context.get(['demo']);
@@ -135,7 +144,7 @@ test('a failed setup restores choices and a way to cancel removal', async () => 
   const s = source('ui/setup.js');
   for (const removing of [false, true]) {
     const nodes = { desk: {}, no: {}, desktop: {}, go: { focus() {} } };
-    await runInNewContext(s.slice(s.indexOf('let step'), s.indexOf("$('go').addEventListener")) + '\ngo();', {
+    await runInNewContext(s.slice(s.indexOf('let step'), s.indexOf("$('go').addEventListener")) + '\ngo();', { ...words,
       $: id => nodes[id] ??= { append() {} }, say() {}, info: { dir: 'Example', mode: removing ? 'uninstall' : 'install' },
       removing, document: { createElement() {} }, call: async () => { throw Error('disk'); }, bloom() {},
     });
@@ -144,10 +153,10 @@ test('a failed setup restores choices and a way to cancel removal', async () => 
 });
 
 test('an older setup offers no button', () => {
-  const s = source('ui/setup.js'), start = s.indexOf("if (removing) say('Remove Seikatsu?'");
+  const s = source('ui/setup.js'), start = s.indexOf("if (removing) say(tr('Remove Seikatsu?')");
   for (const [newer, button] of [[null, 'Update'], ['9.0.0', undefined]]) {
     const nodes = {}, said = [];
-    runInNewContext(s.slice(start, s.indexOf('async function go()')), { $: id => nodes[id] ??= {}, say: (...a) => said.push(a), removing: false, info: { existing: true, newer, version: '1.0.0' } });
+    runInNewContext(s.slice(start, s.indexOf('async function go()')), { ...words, $: id => nodes[id] ??= {}, say: (...a) => said.push(a), removing: false, info: { existing: true, newer, version: '1.0.0' } });
     assert.equal(said.length, 1);
     assert.equal(said[0][2], button);
   }
@@ -157,7 +166,7 @@ test('the setup says what could not be done although Seikatsu is in place', asyn
   const s = source('ui/setup.js');
   for (const left of ['', 'No shortcut on the desktop.']) {
     const nodes = { desk: {}, no: {}, desktop: {}, go: { focus() {} } }, said = [];
-    await runInNewContext(s.slice(s.indexOf('let step'), s.indexOf("$('go').addEventListener")) + '\ngo();', {
+    await runInNewContext(s.slice(s.indexOf('let step'), s.indexOf("$('go').addEventListener")) + '\ngo();', { ...words,
       $: id => nodes[id] ??= { append() {} }, say: (...a) => said.push(a), info: { dir: 'Example', mode: 'install' }, removing: false, gold: { burst() {} },
       document: { createElement() {}, body: { classList: { add() {} } } }, call: async () => left, bloom() {},
     });
@@ -171,7 +180,7 @@ test('a warning for an earlier job does not consent to closing a later job', asy
   let count = 0, exits = 0, now = 100;
   runInNewContext(app.slice(app.indexOf("$('win-min')"), app.indexOf("addEventListener('keydown', (e) => {\n  const asking")), {
     $: id => ({ addEventListener: (_, f) => { clicks[id] = f; } }),
-    call: async () => true, win: { close: () => exits++ }, toast: () => count++, performance: { now: () => now },
+    ...words, call: async () => true, win: { close: () => exits++ }, toast: () => count++, performance: { now: () => now },
   });
   await clicks['win-close']();
   now += 10000;
@@ -180,4 +189,40 @@ test('a warning for an earlier job does not consent to closing a later job', asy
   now += 1000;
   await clicks['win-close']();
   assert.equal(exits, 1);
+});
+
+test('a number takes the form its language has for it', () => {
+  speak('ru');
+  assert.deepEqual([1, 2, 5, 11, 12, 21, 22, 111].map((n) => words.count('{n} notes', n)),
+    ['1 заметка', '2 заметки', '5 заметок', '11 заметок', '12 заметок', '21 заметка', '22 заметки', '111 заметок']);
+  speak('ja');
+  assert.deepEqual([1, 2].map((n) => words.count('{n} notes', n)), ['1件のメモ', '2件のメモ']);
+  assert.equal(words.sentences('あ。', '', 'い。'), 'あ。い。');
+  speak('zh');
+  assert.equal(words.names(['A', 'B', 'C']), 'A、B 和 C');
+  speak('de');
+  assert.deepEqual([0, 1, 2].map((n) => words.count('{n} notes', n)), ['0 Notizen', '1 Notiz', '2 Notizen']);
+  assert.equal(words.amount(1536 * 1048576), '1,5 GB');
+  assert.equal(words.names(['A', 'B', 'C']), 'A, B und C');
+  assert.match(words.day(new Date(2026, 11, 23)), /^23\. Dez/);
+  speak('en');
+  assert.deepEqual([1, 2].map((n) => words.count('{n} notes', n)), ['1 note', '2 notes']);
+  assert.equal(words.tr('Update||button'), 'Update');
+});
+
+test('what is put into a text is never looked at again, and a missing text stays English', () => {
+  assert.equal(words.tr('{app} is still there.', { app: '{app} $& {why}' }), '{app} $& {why} is still there.');
+  speak('de');
+  assert.equal(words.tr('Nobody translated this, {name}.', { name: 'Kura' }), 'Nobody translated this, Kura.');
+  speak('en');
+});
+
+test('the page offers the languages that Rust knows, and only complete ones', () => {
+  const rust = source('src-tauri/src/words.rs');
+  const all = Object.keys(table('de')).join();
+  for (const [lang, name] of LANGUAGES) {
+    assert.match(rust, new RegExp(`"${lang}"`));
+    assert.ok(name);
+    if (lang !== 'en') assert.equal(Object.keys(table(lang)).join(), all);
+  }
 });

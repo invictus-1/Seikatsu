@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // Read as text: the project has no "type": "module", which the page doesn't need.
-const source = readFileSync(new URL('../ui/problems.js', import.meta.url), 'utf8');
-const { placeOf } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+const text = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const address = (source) => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
+const { placeOf } = await import(address(text('../ui/problems.js').replace('./words.js', address(text('../ui/words.js')))));
 
 test('a page error gives its place and nothing else', () => {
   globalThis.location = { origin: 'http://tauri.localhost' };
