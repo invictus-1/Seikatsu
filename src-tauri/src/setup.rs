@@ -196,6 +196,34 @@ pub fn left_over(name: &str) -> bool {
     ours && !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())
 }
 
+const BROWSER: &str = "seikatsu-setup-webview";
+
+/// A new folder in `temp` for the browser that draws the setup's window. It can't be deleted while the window is open,
+/// so the next setup or the next start of Seikatsu does that.
+pub fn browser_folder(temp: &Path) -> PathBuf {
+    forget_browser_folders(temp, Duration::from_secs(3600));
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    temp.join(format!("{BROWSER}-{}-{stamp}", std::process::id()))
+}
+
+/// Takes away what earlier setups left, up to 1.1.0 in one folder without a number. A numbered one that isn't `old` yet
+/// can belong to a setup that is open right now. Of a link, only the link goes.
+pub fn forget_browser_folders(temp: &Path, old: Duration) {
+    for entry in std::fs::read_dir(temp).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let numbered = name.strip_prefix(BROWSER).and_then(|n| n.strip_prefix('-')).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit() || b == b'-'));
+        let done = || entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|age| age >= old));
+        if name != BROWSER && !(numbered && done()) {
+            continue;
+        }
+        let _ = match std::fs::symlink_metadata(entry.path()) {
+            Ok(m) if m.is_symlink() => std::fs::remove_dir(entry.path()),
+            Ok(m) if m.is_dir() => std::fs::remove_dir_all(entry.path()),
+            _ => Ok(()),
+        };
+    }
+}
+
 /// Every folder on the way to `file` is a real one, not a link to somewhere else.
 pub fn no_links(file: &Path) -> bool {
     use std::os::windows::fs::MetadataExt;
@@ -419,6 +447,31 @@ mod tests {
         assert!(first.is_some() && Alone::new(&name).is_none());
         drop(first);
         assert!(Alone::new(&name).is_some());
+    }
+
+    /// Made-up folders in a folder of their own.
+    #[test]
+    fn a_setup_takes_away_the_browser_folders_of_earlier_ones() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("seikatsu-browser-{}-{}", std::process::id(), crate::now()));
+        let (temp, theirs) = (root.join("temp"), root.join("theirs"));
+        for d in ["seikatsu-setup-webview", "seikatsu-setup-webview-12-34", "seikatsu-setup-webview-mine", "tenki-setup-webview", "other"] {
+            fs::create_dir_all(temp.join(d)).unwrap();
+            fs::write(temp.join(d).join("x"), "x").unwrap();
+        }
+        let left = || { let mut l: Vec<_> = fs::read_dir(&temp).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect(); l.sort(); l };
+        // The new one has a name of its own. The numbered one is too young to be left over.
+        let new = browser_folder(&temp);
+        assert!(!new.exists() && new.parent() == Some(&temp) && new != browser_folder(&temp));
+        assert_eq!(left(), ["other", "seikatsu-setup-webview-12-34", "seikatsu-setup-webview-mine", "tenki-setup-webview"]);
+        // A link: only the link goes.
+        fs::create_dir_all(&theirs).unwrap();
+        fs::write(theirs.join("kept"), "x").unwrap();
+        assert!(Command::new("cmd").args(["/c", "mklink", "/J"]).arg(temp.join("seikatsu-setup-webview")).arg(&theirs).output().unwrap().status.success());
+        forget_browser_folders(&temp, Duration::ZERO);
+        assert_eq!(left(), ["other", "seikatsu-setup-webview-mine", "tenki-setup-webview"]);
+        assert!(theirs.join("kept").is_file());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

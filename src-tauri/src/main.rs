@@ -658,6 +658,7 @@ fn main() {
                     jobs::clean_old(&data, &d.path());
                 }
             }
+            setup::forget_browser_folders(&std::env::temp_dir(), Duration::from_secs(3600));
             // Uninstallers that stepped aside, because a running exe can't be deleted.
             for f in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
                 if f.file_type().is_ok_and(|t| t.is_file()) && setup::left_over(&f.file_name().to_string_lossy()) {
@@ -699,7 +700,7 @@ fn main() {
                 setup::Mode::Uninstall => ("setup.html", "Uninstall Seikatsu", 860.0, 540.0),
                 _ => ("setup.html", "Seikatsu Setup", 860.0, 540.0),
             };
-            let data = if is_hub { data_dir().join("webview") } else { std::env::temp_dir().join("seikatsu-setup-webview") };
+            let data = if is_hub { data_dir().join("webview") } else { setup::browser_folder(&std::env::temp_dir()) };
             // Right after its processes were ended, WebView2 can refuse a window for some seconds.
             let built = patiently(Duration::from_secs(30), Duration::from_millis(500), || {
                 let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(format!("{url}?theme={theme}").into()))
