@@ -56,7 +56,7 @@ async function go() {
     document.body.classList.add('bloomed');
     if (!removing) gold.burst($('crest'));
     if (removing) say(left ? 'Seikatsu is uninstalled' : 'Seikatsu is gone', left ? `Your apps are still here. ${left}` : 'Your apps are still here.', 'Close');
-    else say('Seikatsu is ready', 'Open it and choose your apps.', 'Open Seikatsu');
+    else say('Seikatsu is ready', left || 'Open it and choose your apps.', 'Open Seikatsu');
   } catch (e) {
     step = 'start';
     $('desk').hidden = removing || info.mode === 'update';

@@ -59,6 +59,19 @@ test('a failed setup restores choices and a way to cancel removal', async () => 
   }
 });
 
+test('the setup says what could not be done although Seikatsu is in place', async () => {
+  const s = source('ui/setup.js');
+  for (const left of ['', 'No shortcut on the desktop.']) {
+    const nodes = { desk: {}, no: {}, desktop: {}, go: { focus() {} } }, said = [];
+    await runInNewContext(s.slice(s.indexOf('let step'), s.indexOf("$('go').addEventListener")) + '\ngo();', {
+      $: id => nodes[id] ??= { append() {} }, say: (...a) => said.push(a), info: { dir: 'Example', mode: 'install' }, removing: false, gold: { burst() {} },
+      document: { createElement() {}, body: { classList: { add() {} } } }, call: async () => left, bloom() {},
+    });
+    assert.equal(said.at(-1)[0], 'Seikatsu is ready');
+    assert.equal(said.at(-1)[1], left || 'Open it and choose your apps.');
+  }
+});
+
 test('a warning for an earlier job does not consent to closing a later job', async () => {
   const clicks = {};
   let count = 0, exits = 0, now = 100;

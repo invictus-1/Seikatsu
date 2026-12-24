@@ -73,12 +73,56 @@ pub fn has_desktop_link() -> bool {
     desktop_link().exists()
 }
 
-pub fn install(desktop: bool) -> Result<(), String> {
+/// Says what couldn't be done although Seikatsu is in place, or nothing.
+pub fn install(desktop: bool) -> Result<String, String> {
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    let dir = dir();
+    let _alone = Alone::new("Local\\SeikatsuSetup").ok_or("Another Seikatsu setup is at work. Wait until it is done.")?;
+    install_from(&me, &dir(), &start_link(), &desktop_link(), desktop, |dir, exe| if test_dir().is_none() { register(dir, exe) } else { Ok(()) })
+}
+
+/// Two setups at once would write the same new file.
+struct Alone(windows_sys::Win32::Foundation::HANDLE);
+impl Alone {
+    fn new(name: &str) -> Option<Alone> {
+        use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+        let name: Vec<u16> = name.encode_utf16().chain([0]).collect();
+        let (lock, taken) = unsafe {
+            let lock = windows_sys::Win32::System::Threading::CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+            (lock, GetLastError() == ERROR_ALREADY_EXISTS)
+        };
+        let lock = (!lock.is_null()).then_some(Alone(lock))?;
+        (!taken).then_some(lock)
+    }
+}
+impl Drop for Alone {
+    fn drop(&mut self) {
+        unsafe { windows_sys::Win32::Foundation::CloseHandle(self.0) };
+    }
+}
+
+/// Waits until the copy is really on the disk, not only in Windows' memory, and reads it back. A power cut right after
+/// could otherwise leave an empty Seikatsu in place of the one that worked.
+fn proven(me: &Path, copy: &Path) -> std::io::Result<()> {
+    let start = std::time::Instant::now();
+    let copied = loop {
+        match std::fs::File::options().read(true).write(true).open(copy) {
+            // An antivirus may be looking at it just now.
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32)) && start.elapsed() < Duration::from_secs(3) => std::thread::sleep(Duration::from_millis(100)),
+            opened => break opened?,
+        }
+    };
+    copied.sync_all()?;
+    drop(copied);
+    if std::fs::read(me)? == std::fs::read(copy)? { Ok(()) } else { Err(std::io::Error::other("The copy doesn't match.")) }
+}
+
+fn install_from(me: &Path, dir: &Path, start: &Path, desk: &Path, desktop: bool, register: impl FnOnce(&Path, &Path) -> std::io::Result<()>) -> Result<String, String> {
     let (exe, fresh) = (dir.join(EXE), dir.join("Seikatsu.new"));
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't make {}. {e}", dir.display()))?;
-    std::fs::copy(&me, &fresh).map_err(|e| format!("Couldn't copy Seikatsu. {e}"))?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't make {}. {e}", dir.display()))?;
+    std::fs::copy(me, &fresh).map(|_| ()).and_then(|()| proven(me, &fresh)).map_err(|e| {
+        let _ = std::fs::remove_file(&fresh);
+        format!("Couldn't copy Seikatsu, so nothing was changed. {e}")
+    })?;
     // The old copy may still be closing.
     let mut moved = std::fs::rename(&fresh, &exe);
     for _ in 0..40 {
@@ -92,21 +136,25 @@ pub fn install(desktop: bool) -> Result<(), String> {
         let _ = std::fs::remove_file(&fresh);
         return Err("Seikatsu is open. Close it and try again.".into());
     }
-    let link = |to: PathBuf| -> Result<(), String> {
-        let mut l = ShellLink::new(&exe).map_err(|e| format!("Couldn't make the shortcut. {e}"))?;
+    // Seikatsu is in place now. What is refused from here on is said, but it doesn't undo that. Windows' list comes
+    // first: without its entry nobody can uninstall Seikatsu.
+    let mut left = String::new();
+    if register(dir, &exe).is_err() {
+        left += "It couldn't be added to Windows' app list. Run this setup again later to try once more. ";
+    }
+    let link = |to: &Path| ShellLink::new(&exe).is_ok_and(|mut l| {
         l.set_working_dir(Some(dir.display().to_string()));
-        l.create_lnk(to).map_err(|e| format!("Couldn't make the shortcut. {e}"))
-    };
-    link(start_link())?;
-    if desktop {
-        link(desktop_link())?;
-    } else {
-        let _ = std::fs::remove_file(desktop_link());
+        l.create_lnk(to).is_ok()
+    });
+    if !link(start) {
+        left += "Windows or an antivirus didn't allow the shortcut in the Start menu. ";
     }
-    if test_dir().is_none() {
-        register(&dir, &exe).map_err(|e| format!("Couldn't add Seikatsu to Windows' app list. {e}"))?;
+    if !desktop {
+        let _ = std::fs::remove_file(desk);
+    } else if !link(desk) {
+        left += "Windows or an antivirus didn't allow the shortcut on the desktop. ";
     }
-    Ok(())
+    Ok(left.trim_end().into())
 }
 
 fn register(dir: &Path, exe: &Path) -> std::io::Result<()> {
@@ -286,6 +334,39 @@ fn removal_chain(root: &std::path::Path, check: impl FnMut(&std::path::Path) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Made-up files in temp only.
+    #[test]
+    fn a_refused_shortcut_doesnt_undo_the_installation() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("seikatsu-install-{}-{}", std::process::id(), crate::now()));
+        let (me, dir, start, desk) = (root.join("setup.exe"), root.join("Seikatsu"), root.join("start.lnk"), root.join("desk.lnk"));
+        // A folder is where the shortcut would go, so it can't be written.
+        fs::create_dir_all(&desk).unwrap();
+        fs::write(&me, b"the new one").unwrap();
+        let mut listed = false;
+        let left = install_from(&me, &dir, &start, &desk, true, |_, exe| { listed = exe.is_file(); Ok(()) }).unwrap();
+        assert!(listed && start.is_file() && left.contains("desktop") && !left.contains("Start menu"), "{left}");
+        assert_eq!(fs::read(dir.join(EXE)).unwrap(), b"the new one");
+        assert!(!dir.join("Seikatsu.new").exists());
+        // Nothing refused, nothing said.
+        fs::remove_dir(&desk).unwrap();
+        assert_eq!(install_from(&me, &dir, &start, &desk, true, |_, _| Ok(())).unwrap(), "");
+        // A copy that isn't the whole file never takes the old one's place.
+        let half = root.join("half");
+        fs::write(&half, b"the new").unwrap();
+        assert!(proven(&me, &half).is_err() && proven(&me, &dir.join(EXE)).is_ok());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_second_setup_at_the_same_time_waits() {
+        let name = format!("Local\\SeikatsuSetupTest{}", std::process::id());
+        let first = Alone::new(&name);
+        assert!(first.is_some() && Alone::new(&name).is_none());
+        drop(first);
+        assert!(Alone::new(&name).is_some());
+    }
 
     #[test]
     fn left_overs() {
