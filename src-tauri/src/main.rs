@@ -540,7 +540,7 @@ fn setup_run(mode: State<setup::Mode>, desktop: bool) -> Result<String, String> 
         setup::Mode::Hub => Err("This copy isn't a setup.".into()),
         // What had to stay, or nothing.
         setup::Mode::Uninstall => setup::uninstall(),
-        _ => setup::install(desktop),
+        _ => setup::install(desktop, *mode == setup::Mode::Update),
     }
 }
 

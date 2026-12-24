@@ -83,10 +83,12 @@ pub fn has_desktop_link() -> bool {
 }
 
 /// Says what couldn't be done although Seikatsu is in place, or nothing.
-pub fn install(desktop: bool) -> Result<String, String> {
+/// `update`: Seikatsu itself started this and has closed for it. A copy opened by hand meanwhile is asked to close.
+pub fn install(desktop: bool, update: bool) -> Result<String, String> {
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     let _alone = Alone::new("Local\\SeikatsuSetup").ok_or("Another Seikatsu setup is at work. Wait until it is done.")?;
-    install_from(&me, &dir(), &start_link(), &desktop_link(), desktop, |dir, exe| if test_dir().is_none() { register(dir, exe) } else { Ok(()) })
+    let close = || if update { installed::ask_to_close(&installed::running(&dir().join(EXE))) };
+    install_from(&me, &dir(), &start_link(), &desktop_link(), desktop, close, |dir, exe| if test_dir().is_none() { register(dir, exe) } else { Ok(()) })
 }
 
 /// Two setups at once would write the same new file.
@@ -125,7 +127,7 @@ fn proven(me: &Path, copy: &Path) -> std::io::Result<()> {
     if std::fs::read(me)? == std::fs::read(copy)? { Ok(()) } else { Err(std::io::Error::other("The copy doesn't match.")) }
 }
 
-fn install_from(me: &Path, dir: &Path, start: &Path, desk: &Path, desktop: bool, register: impl FnOnce(&Path, &Path) -> std::io::Result<()>) -> Result<String, String> {
+fn install_from(me: &Path, dir: &Path, start: &Path, desk: &Path, desktop: bool, close: impl Fn(), register: impl FnOnce(&Path, &Path) -> std::io::Result<()>) -> Result<String, String> {
     let (exe, fresh) = (dir.join(EXE), dir.join("Seikatsu.new"));
     if let Some(there) = newer_than_this(&exe) {
         return Err(format!("Seikatsu {there} is installed already, which is newer than this {}. Nothing was changed.", env!("CARGO_PKG_VERSION")));
@@ -137,9 +139,13 @@ fn install_from(me: &Path, dir: &Path, start: &Path, desk: &Path, desktop: bool,
     })?;
     // The old copy may still be closing.
     let mut moved = std::fs::rename(&fresh, &exe);
-    for _ in 0..40 {
+    for n in 0..40 {
         if moved.is_ok() {
             break;
+        }
+        // Not at once: the old copy may be on its way out. Twice, since one that has just started may not hear it yet.
+        if n == 6 || n == 20 {
+            close();
         }
         std::thread::sleep(Duration::from_millis(250));
         moved = std::fs::rename(&fresh, &exe);
@@ -357,13 +363,13 @@ mod tests {
         fs::create_dir_all(&desk).unwrap();
         fs::write(&me, b"the new one").unwrap();
         let mut listed = false;
-        let left = install_from(&me, &dir, &start, &desk, true, |_, exe| { listed = exe.is_file(); Ok(()) }).unwrap();
+        let left = install_from(&me, &dir, &start, &desk, true, || (), |_, exe| { listed = exe.is_file(); Ok(()) }).unwrap();
         assert!(listed && start.is_file() && left.contains("desktop") && !left.contains("Start menu"), "{left}");
         assert_eq!(fs::read(dir.join(EXE)).unwrap(), b"the new one");
         assert!(!dir.join("Seikatsu.new").exists());
         // Nothing refused, nothing said.
         fs::remove_dir(&desk).unwrap();
-        assert_eq!(install_from(&me, &dir, &start, &desk, true, |_, _| Ok(())).unwrap(), "");
+        assert_eq!(install_from(&me, &dir, &start, &desk, true, || (), |_, _| Ok(())).unwrap(), "");
         // A copy that isn't the whole file never takes the old one's place.
         let half = root.join("half");
         fs::write(&half, b"the new").unwrap();
@@ -372,6 +378,22 @@ mod tests {
     }
 
     /// A program of Windows' own stands in for a newer Seikatsu: its version is 10 or more.
+    /// A made-up program that is held open stands in for a Seikatsu opened by hand while it is being updated.
+    #[test]
+    fn a_seikatsu_opened_during_its_update_is_asked_to_close() {
+        use std::{cell::RefCell, fs, os::windows::fs::OpenOptionsExt};
+        let root = std::env::temp_dir().join(format!("seikatsu-opened-{}-{}", std::process::id(), crate::now()));
+        let (me, dir) = (root.join("setup.exe"), root.join("Seikatsu"));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&me, b"the new one").unwrap();
+        fs::write(dir.join(EXE), b"the old one").unwrap();
+        let open = RefCell::new(Some(fs::File::options().read(true).share_mode(1).open(dir.join(EXE)).unwrap()));
+        let close = || drop(open.borrow_mut().take());
+        assert_eq!(install_from(&me, &dir, &root.join("start.lnk"), &root.join("desk.lnk"), true, close, |_, _| Ok(())).unwrap(), "");
+        assert_eq!(fs::read(dir.join(EXE)).unwrap(), b"the new one");
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn an_older_setup_leaves_a_newer_seikatsu_alone() {
         use std::fs;
@@ -381,12 +403,12 @@ mod tests {
         fs::write(&me, b"the older one").unwrap();
         let there = Path::new(&std::env::var_os("SystemRoot").unwrap()).join("System32").join("where.exe");
         fs::copy(&there, dir.join(EXE)).unwrap();
-        let said = install_from(&me, &dir, &root.join("start.lnk"), &root.join("desk.lnk"), true, |_, _| panic!("registered")).unwrap_err();
+        let said = install_from(&me, &dir, &root.join("start.lnk"), &root.join("desk.lnk"), true, || (), |_, _| panic!("registered")).unwrap_err();
         assert!(said.contains("newer"), "{said}");
         assert!(fs::read(dir.join(EXE)).unwrap() == fs::read(there).unwrap() && !root.join("start.lnk").exists());
         // One without a version, damaged say, is replaced.
         fs::write(dir.join(EXE), b"damaged").unwrap();
-        assert!(install_from(&me, &dir, &root.join("start.lnk"), &root.join("desk.lnk"), true, |_, _| Ok(())).is_ok());
+        assert!(install_from(&me, &dir, &root.join("start.lnk"), &root.join("desk.lnk"), true, || (), |_, _| Ok(())).is_ok());
         fs::remove_dir_all(root).unwrap();
     }
 

@@ -19,6 +19,7 @@ let shown = null; // the app whose page is open
 let tray = 'apps'; // or 'extras', the small tools beside the suite
 let checking = false;
 let found = null; // {words, notes} or {words, error} while Zakki's notes are searched
+let own = null; // Seikatsu's own update, {phase, pct}
 const picked = new Set(); // to install
 const jobs = new Map(); // id → {phase, pct, error}
 const gold = dust($('dust'));
@@ -132,7 +133,7 @@ function paintSuite() {
   $('crest').dataset.key = key;
   $('crest').classList.toggle('checking', checking);
   const act = $('main-act');
-  act.disabled = run.length > 0;
+  act.disabled = run.length > 0 || !!own;
   act.hidden = false;
   let head, sub;
   if (run.length) {
@@ -174,9 +175,9 @@ function paintSuite() {
   }
   $('headline').textContent = head;
   $('subline').textContent = sub;
-  $('check').textContent = checking ? 'Checking' : view.hubUpdate ? `Update Seikatsu to ${view.hubUpdate}` : 'Check for updates';
-  $('check').disabled = checking;
-  $('check').hidden = run.length > 0;
+  $('check').textContent = own ? (own.phase === 'downloading' ? `Updating Seikatsu, ${Math.round(own.pct * 100)}%` : own.phase === 'ready' && run.length ? 'Seikatsu updates next' : 'Updating Seikatsu') : checking ? 'Checking' : view.hubUpdate ? `Update Seikatsu to ${view.hubUpdate}` : 'Check for updates';
+  $('check').disabled = checking || !!own;
+  $('check').hidden = run.length > 0 && !own;
   for (const b of $('trays').children) {
     const on = b.dataset.tray === tray;
     b.setAttribute('aria-selected', String(on));
@@ -331,6 +332,8 @@ async function check(force) {
 }
 
 function get(ids) {
+  // Seikatsu closes for its own update, so nothing new is begun before that.
+  if (own) return toast('Seikatsu is updating itself. Do this when it has opened again.');
   for (const id of ids) { jobs.set(id, { phase: 'queued', pct: 0 }); picked.delete(id); }
   paint();
   attempt(call('start', { ids }));
@@ -340,7 +343,11 @@ T.event.listen('job', async ({ payload: j }) => {
   if (j.phase === 'queued') warned = null;
   const was = jobs.get(j.id)?.phase;
   const a = view.apps.find((x) => x.id === j.id);
-  if (j.id === 'seikatsu' && j.error) toast(j.error);
+  if (j.id === 'seikatsu') {
+    own = WORKING.includes(j.phase) ? j : null;
+    if (j.error) toast(j.error);
+    return paintSuite();
+  }
   if (!a) return;
   if (['done', 'skipped', 'cancelled'].includes(j.phase)) jobs.delete(j.id);
   else jobs.set(j.id, j);
@@ -446,7 +453,12 @@ $('main-act').addEventListener('click', () => {
   for (const a of onTray()) if (!a.here) picked.add(a.id);
   paint();
 });
-$('check').addEventListener('click', () => (view.hubUpdate ? attempt(call('start', { ids: ['seikatsu'] })) : check(true)));
+$('check').addEventListener('click', () => {
+  if (!view.hubUpdate) return check(true);
+  own = { phase: 'queued', pct: 0 };
+  paintSuite();
+  attempt(call('start', { ids: ['seikatsu'] }));
+});
 $('crest').addEventListener('click', () => check(true));
 
 function pull(name) {

@@ -29,7 +29,7 @@ test('only a complete check says everything is up to date', () => {
     if (more) apps.push({ id: 'other', here: false, installed: null, latest: '2.0.0' });
     apps.push({ id: 'small', extra: true, name: 'Small', here: false, installed: null, latest: '1.0.0' });
     runInNewContext(state + '\npaintSuite();', {
-      $: id => nodes[id] ??= {}, checking, tray, crest() {}, now: () => ({ id: 'royal' }),
+      $: id => nodes[id] ??= {}, checking, tray, own: null, crest() {}, now: () => ({ id: 'royal' }),
       picked: new Set(), updates: () => [], yours: () => [], working: () => false,
       view: { asked: 1, complete, apps },
     });
@@ -45,6 +45,31 @@ test('only a complete check says everything is up to date', () => {
                    render({ complete: false, more: true }), render({ complete: true, checking: true, more: true }), render({})]) {
     assert.doesNotMatch(s, /up to date/, s);
   }
+});
+
+test("Seikatsu's own update shows how far it is, and nothing else begins meanwhile", () => {
+  const nodes = { crest: { dataset: {}, classList: { toggle() {} } }, trays: { children: [] } }, calls = [];
+  let hear, busy = false;
+  const context = {
+    $: id => nodes[id] ??= {}, checking: false, tray: 'apps', own: null, crest() {}, now: () => ({ id: 'royal' }), jobs: new Map(), picked: new Set(),
+    updates: () => [], yours: () => [], working: () => busy, current: () => true, onTray: () => context.view.apps, suite: () => context.view.apps, plural: (n) => `${n}`,
+    view: { hubUpdate: '2.0.0', apps: [{ id: 'demo', name: 'Demo', here: true }] }, WORKING: ['queued', 'downloading', 'checking', 'ready', 'installing'],
+    toast: (t) => calls.push(t), call: (...a) => calls.push(a), attempt() {}, paint() {}, T: { event: { listen: (_, f) => { hear = f; } } },
+  };
+  runInNewContext(app.slice(app.indexOf('function paintSuite()'), app.indexOf('/** Release notes')) + app.slice(app.indexOf('function get(ids)'), app.indexOf('function setupApproval')) + '\npaintSuite();', context);
+  const said = (phase, pct, error = null) => { hear({ payload: { id: 'seikatsu', phase, pct, error } }); return [nodes.check.textContent, nodes.check.disabled, nodes['main-act'].disabled]; };
+  assert.equal(nodes.check.textContent, 'Update Seikatsu to 2.0.0');
+  assert.deepEqual(said('downloading', .42), ['Updating Seikatsu, 42%', true, true]);
+  context.get(['demo']);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /updating itself/);
+  busy = true;
+  context.jobs.set('demo', { phase: 'installing' });
+  assert.equal(said('ready', 1)[0], 'Seikatsu updates next');
+  assert.equal(nodes.check.hidden, false);
+  busy = false;
+  assert.deepEqual(said('failed', 1, 'No.'), ['Update Seikatsu to 2.0.0', false, false]);
+  assert.equal(calls[1], 'No.');
 });
 
 test('a failed setup restores choices and a way to cancel removal', async () => {

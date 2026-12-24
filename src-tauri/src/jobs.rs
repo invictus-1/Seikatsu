@@ -81,6 +81,28 @@ impl Queue {
     fn after(&self, e: &Fault) -> Vec<&'static str> {
         if e.is(Problem::Blocked) { self.cancel(|_| true) } else { Vec::new() }
     }
+    /// Puts apps in the line, each once. Seikatsu closes for its own update, so while that one is in the line nothing new
+    /// comes in. Gives the new jobs, and those that were turned away.
+    fn begin(&self, apps: impl Iterator<Item = &'static App>) -> (Vec<(&'static App, Arc<Turn>)>, Vec<&'static str>) {
+        let (mut list, mut away) = (Vec::new(), Vec::new());
+        let mut busy = self.busy.lock().unwrap();
+        for app in apps {
+            if busy.iter().any(|(i, _)| *i == app.id) {
+                continue;
+            }
+            if busy.iter().any(|(i, _)| *i == catalog::HUB.id) {
+                away.push(app.id);
+                continue;
+            }
+            let turn = Arc::new(Turn::default());
+            busy.push((app.id, turn.clone()));
+            list.push((app, turn));
+        }
+        (list, away)
+    }
+    fn alone(&self, id: &str) -> bool {
+        self.busy.lock().unwrap().iter().all(|(i, _)| *i == id)
+    }
     /// Cancels the jobs that are meant, and gives those that are over at once.
     fn cancel(&self, meant: impl Fn(&str) -> bool) -> Vec<&'static str> {
         let mut over = Vec::new();
@@ -304,6 +326,18 @@ fn hand_over(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     Ok("yours")
 }
 
+/// Whether a program is still running after a moment.
+fn lasts(program: &mut std::process::Child, moment: Duration) -> bool {
+    let start = Instant::now();
+    while start.elapsed() < moment {
+        if matches!(program.try_wait(), Ok(Some(_))) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
 /// Runs one setup and waits for it. Returns the phase it ended in.
 fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     let hub = h.state::<Hub>();
@@ -323,9 +357,13 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     }
     if r.app.id == catalog::HUB.id {
         // Our own setup waits for this copy to go, replaces it and opens the new one.
-        quietly(|| setup.spawn()).map_err(unstarted)?;
-        std::thread::sleep(Duration::from_millis(400));
+        let mut own = quietly(|| setup.spawn()).map_err(unstarted)?;
+        if !lasts(&mut own, Duration::from_millis(400)) {
+            return Err(Fault::new(Problem::SetupEnd, Detail::None, "Seikatsu's setup closed right away, so nothing was changed. Try again, or get it from Seikatsu's GitHub page."));
+        }
         h.exit(0);
+        // Until it has closed, this job stays in the line, so nothing else starts.
+        std::thread::sleep(Duration::from_secs(5));
         return Ok("done");
     }
     let code = quietly(|| setup.spawn()).and_then(|mut s| s.wait()).map_err(unstarted)?;
@@ -394,6 +432,35 @@ mod tests {
         assert_eq!(left(), 2);
         assert_eq!(q.after(&unstarted(std::io::Error::from_raw_os_error(225))), ["kura", "doga"]);
         assert_eq!(left(), 0);
+    }
+
+    #[test]
+    fn seikatsus_own_update_and_other_work_dont_meet() {
+        let q = Queue::default();
+        let app = |id: &str| catalog::find(id).unwrap();
+        // Other work first: the own update gets in line, and has to wait until it is alone.
+        assert_eq!(q.begin([app("kura"), app("kura")].into_iter()).0.len(), 1);
+        let (own, away) = q.begin([app("seikatsu")].into_iter());
+        assert!(own.len() == 1 && away.is_empty() && !q.alone("seikatsu"));
+        // Nothing new comes in after it.
+        let (more, away) = q.begin([app("doga"), app("kura"), app("seikatsu")].into_iter());
+        assert!(more.is_empty());
+        assert_eq!(away, ["doga"]);
+        q.cancel(|i| i == "kura");
+        assert!(q.alone("seikatsu"));
+        // Once it is over, everything goes on as before.
+        q.cancel(|i| i == "seikatsu");
+        assert_eq!(q.begin([app("doga")].into_iter()).0.len(), 1);
+    }
+
+    #[test]
+    fn a_setup_that_ends_right_away_is_noticed() {
+        let run = |args: &[&str]| Command::new(args[0]).args(&args[1..]).stdout(std::process::Stdio::null()).spawn().unwrap();
+        assert!(!lasts(&mut run(&["cmd", "/c", "exit 1"]), Duration::from_secs(20)));
+        let mut stays = run(&["ping", "-n", "10", "127.0.0.1"]);
+        assert!(lasts(&mut stays, Duration::from_millis(200)));
+        stays.kill().unwrap();
+        stays.wait().unwrap();
     }
 
     #[test]
@@ -489,18 +556,20 @@ mod tests {
 }
 
 pub fn start(h: AppHandle, ids: Vec<String>) {
-    let mut list = Vec::new();
-    {
-        let hub = h.state::<Hub>();
-        let mut busy = hub.queue.busy.lock().unwrap();
-        for app in ids.iter().filter_map(|id| catalog::find(id)).filter(|a| a.repo.is_some()) {
-            if !busy.iter().any(|(i, _)| *i == app.id) {
-                let turn = Arc::new(Turn::default());
-                busy.push((app.id, turn.clone()));
-                list.push((app, turn));
-            }
+    let (list, away) = h.state::<Hub>().queue.begin(ids.iter().filter_map(|id| catalog::find(id)).filter(|a| a.repo.is_some()));
+    for id in away {
+        tell(&h, id, "cancelled", 1.0, None);
+    }
+    // Seikatsu's own update waits for all others, so it can't stand in one line with them.
+    let (own, others) = list.into_iter().partition::<Vec<_>, _>(|(a, _)| a.id == catalog::HUB.id);
+    for list in [others, own] {
+        if !list.is_empty() {
+            work_through(h.clone(), list);
         }
     }
+}
+
+fn work_through(h: AppHandle, list: Vec<(&'static App, Arc<Turn>)>) {
     for (app, _) in &list {
         tell(&h, app.id, "queued", 0.0, None);
     }
@@ -544,6 +613,10 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
         });
         let one = |r: Ready| {
             let hub = h.state::<Hub>();
+            // Seikatsu closes for its own update. It waits until nothing else is being fetched or installed.
+            while r.app.id == catalog::HUB.id && !hub.queue.alone(r.app.id) && !r.turn.stopped() {
+                std::thread::sleep(Duration::from_millis(200));
+            }
             let result = {
                 let _one = hub.queue.setup.lock().unwrap();
                 r.turn.take().then(|| run(&h, &r))
