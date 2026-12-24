@@ -8,14 +8,12 @@ use crate::trouble::{no_app, quietly};
 use crate::{catalog, installed, releases, Hub};
 use serde::{Deserialize, Serialize};
 use std::io::Read;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 use tauri::State;
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const PATIENCE: Duration = Duration::from_secs(8);
 
 #[derive(Serialize, Deserialize)]
@@ -47,7 +45,6 @@ fn ask(exe: &Path, words: &str) -> Result<Vec<Note>, String> {
     let mut zakki = Command::new(exe);
     zakki
         .args(["--find-notes", words])
-        .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());

@@ -83,6 +83,17 @@ test("Seikatsu's own update shows how far it is, and nothing else begins meanwhi
   assert.equal(calls[1], 'No.');
 });
 
+test('an answer that comes too late does not replace a newer one', async () => {
+  const waiting = [], context = { view: { apps: [] }, call: () => new Promise((r) => waiting.push(r)), $: () => ({ value: '' }), found: null, forget() {}, picked: new Set(), jobs: new Map(), paint() {} };
+  runInNewContext(app.slice(app.indexOf('let asked = 0;'), app.indexOf('async function check(force)')), context);
+  const both = [context.refresh(), context.refresh()];
+  waiting[1]({ apps: [], is: 'new' });
+  await both[1];
+  waiting[0]({ apps: [], is: 'old' });
+  await both[0];
+  assert.equal(context.view.is, 'new');
+});
+
 test('a failed setup restores choices and a way to cancel removal', async () => {
   const s = source('ui/setup.js');
   for (const removing of [false, true]) {

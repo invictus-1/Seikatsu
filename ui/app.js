@@ -301,8 +301,12 @@ function paint() {
   paintDetail();
 }
 
+let asked = 0;
+/** Several can be under way at once. An answer that was overtaken by a newer one is dropped. */
 async function refresh() {
-  view = await call('view');
+  const mine = ++asked, answer = await call('view');
+  if (mine !== asked) return;
+  view = answer;
   if (!view.apps.some((a) => a.searches) && ($('seek').value || found)) forget();
   for (const id of picked) if (view.apps.find((a) => a.id === id)?.here) picked.delete(id);
   for (const a of view.apps) if (a.here && !a.update && jobs.get(a.id)?.phase === 'yours') jobs.delete(a.id);

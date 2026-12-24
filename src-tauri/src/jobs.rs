@@ -286,7 +286,8 @@ fn hold(r: &Ready) -> Result<publisher::Checked, Fault> {
 }
 
 fn read_setup(input: impl Read, expected: u64) -> Result<Vec<u8>, Fault> {
-    let mut data = Vec::new();
+    // All at once: growing bit by bit, a setup of 120 MB takes twice that.
+    let mut data = Vec::with_capacity(expected as usize + 1);
     input.take(expected + 1).read_to_end(&mut data).map_err(|e| Fault::new(Problem::Disk, &e, format!("Couldn't read the download. {e}")))?;
     if data.len() as u64 != expected {
         return Err(Fault::new(Problem::Refused, Detail::None, "The download changed size, so nothing was run."));
@@ -564,6 +565,8 @@ mod tests {
         assert_eq!(input, b"ple");
         assert!(read_setup(input, 4).is_err());
         assert_eq!(read_setup(input, 3).unwrap(), b"ple");
+        let big = vec![7u8; 3_000_000];
+        assert!(read_setup(&big[..], 3_000_000).unwrap().capacity() < 3_100_000);
     }
 
     #[test]
