@@ -97,6 +97,7 @@ function faults() {
     const room = e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (e.matches('select') ? 18 : 0);
     if (pen.measureText(text).width > room) out.add(`cut off: ${name(e)} "${text}" ${Math.round(room)} of ${Math.round(pen.measureText(text).width)}`);
   }
+  if (top.id === 'prefs' && !document.getElementById('reset-ask').checkVisibility() && top.scrollHeight > top.clientHeight + 1) out.add(`has to be scrolled: #prefs by ${top.scrollHeight - top.clientHeight}`);
   for (const r of top.querySelectorAll('.row')) if (r.checkVisibility() && r.scrollWidth > r.clientWidth + 1) out.add(`wider than its row: in ${r.closest('[id]')?.id}`);
   return [...out];
 }
