@@ -239,6 +239,10 @@ struct Card {
     note: &'static str,
     /// The person starts its setup.
     hand: bool,
+    /// Its setup asks for administrator rights.
+    admin: bool,
+    /// Bytes that a new installation downloads on top of the setup.
+    later: u64,
     /// It has its place under Extras.
     extra: bool,
     repo: Option<&'static str>,
@@ -275,6 +279,8 @@ fn card(hub: &Hub, app: &'static App) -> Card {
         about: app.about,
         note: app.note,
         hand: app.by_hand,
+        admin: app.admin,
+        later: app.later << 20,
         extra: app.extra,
         repo: app.repo,
         here: found.is_some(),
@@ -301,6 +307,8 @@ struct View {
     complete: bool,
     prefs: Prefs,
     protected: bool,
+    /// Free bytes on the drive that downloads go to.
+    free: Option<u64>,
     apps: Vec<Card>,
 }
 
@@ -322,6 +330,7 @@ fn look(hub: &Hub) -> View {
         asked,
         complete,
         protected: prefs.protected,
+        free: std::env::var_os("LOCALAPPDATA").and_then(|d| releases::free_space(d.as_ref())),
         prefs,
         apps: APPS.iter().map(|a| card(hub, a)).filter(|c| c.here || c.repo.is_some()).collect(),
     }

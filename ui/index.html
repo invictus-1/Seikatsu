@@ -54,6 +54,13 @@
 </div>
 <div id="toast" role="status"></div>
 
+<dialog id="list" aria-labelledby="list-title" aria-describedby="list-sum">
+  <h2 id="list-title">Before you download</h2>
+  <ul id="list-apps" tabindex="0" aria-label="What will be downloaded"></ul>
+  <p id="list-sum"></p>
+  <p id="list-tight" hidden></p>
+  <div class="row"><button id="list-no" class="quiet">Not now</button><button id="list-yes" class="gold" autofocus>Download</button></div>
+</dialog>
 <dialog id="reset-confirm" aria-labelledby="reset-title">
   <h2 id="reset-title">Reset preferences?</h2>
   <p>Replace the unreadable file with the original preferences. Your apps and their files stay as they are.</p>

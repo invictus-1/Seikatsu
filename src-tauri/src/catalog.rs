@@ -44,6 +44,8 @@ pub struct App {
     pub by_hand: bool,
     /// The first version that understands `--settings`.
     pub settings_since: Option<&'static str>,
+    /// Megabytes that a new installation downloads by itself, on top of the setup.
+    pub later: u64,
     /// Shown before installing.
     pub note: &'static str,
     pub signed: Signed,
@@ -55,7 +57,7 @@ pub struct App {
 
 const BASE: App = App {
     id: "", kanji: "", name: "", english: "", about: "", repo: None, asset: "", exe: "", key: "", dirs: &[], update: &[],
-    quit: None, closes_itself: false, still_open: None, admin: false, by_hand: false, settings_since: None, note: "", signed: Signed::No, least: "0.0.0", extra: false,
+    quit: None, closes_itself: false, still_open: None, admin: false, by_hand: false, settings_since: None, later: 0, note: "", signed: Signed::No, least: "0.0.0", extra: false,
 };
 
 /// The suite's own signing key, for Seikatsu and the apps without one of their own.
@@ -97,7 +99,7 @@ pub const APPS: &[App] = &[
         id: "kanade", kanji: "奏", name: "Kanade", english: "Piano Learning",
         about: "Learn any song with falling notes on a real concert grand. It waits for you and scores your playing.",
         repo: Some("invictus-1/Kanade"), asset: "Kanade.Setup.", exe: "kanade.exe", key: "Kanade", dirs: &[r"Programs\Kanade"], update: &["--update"],
-        note: "Its setup downloads the pianos, about 1.5 GB.",
+        note: "Its setup downloads the pianos, about 1.5 GB.", later: 1536,
         settings_since: Some("0.3.0"), least: "0.3.1", signed: Signed::Minisign(SUITE),
         ..BASE
     },
@@ -210,6 +212,14 @@ mod tests {
         assert_eq!((a.repo, a.asset, a.exe, a.key), (Some("invictus-1/Honryuu"), "Honryuu-Setup-", "Honryuu.exe", "Honryuu"));
         assert_eq!((a.dirs, a.update, a.quit), (&[r"Programs\Honryuu"][..], &["--silent"][..], Some("--quit")));
         assert!(matches!(a.signed, Signed::Minisign(SUITE)));
+    }
+
+    /// As in their own setups: Saihai and Shimatsu are for everyone on the PC.
+    #[test]
+    fn the_list_before_a_download_knows_who_asks_for_an_administrator() {
+        let of = |yes: fn(&App) -> bool| APPS.iter().filter(|a| yes(a)).map(|a| a.id).collect::<Vec<_>>();
+        assert_eq!(of(|a| a.admin), ["saihai", "shimatsu"]);
+        assert_eq!(of(|a| a.later > 0), ["kanade"]);
     }
 
     /// The setup's crest, the tiles, the brushwork and the README each have a place for every app.

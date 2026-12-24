@@ -131,6 +131,17 @@ dialog h2 { font-size: 24px; margin-bottom: 12px; }
 .swatch .name-ja { position: absolute; left: 7px; top: 7px; writing-mode: vertical-rl; font: 800 12px/1 Mincho, serif; color: var(--gold); }
 dialog .small { margin: 14px 0 18px; }
 dialog .row { justify-content: flex-end; }
+#list[open] { display: flex; flex-direction: column; max-height: calc(100vh - 60px); }
+#list > :not(ul) { flex: none; }
+#list-apps { min-height: 0; margin: 0; padding: 0 10px 0 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-lo) transparent; list-style: none; border-top: 1px solid var(--edge); }
+#list-apps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--edge); }
+#list-apps b { font: 800 17px/1.3 Mincho, serif; }
+#list-apps span { grid-column: 1 / -1; color: var(--soft); font-size: 13px; }
+#list-apps i { font-style: normal; white-space: nowrap; }
+#list-apps em { font-style: normal; font-weight: 600; color: var(--gold-hi); }
+#list-sum { margin: 14px 0 0; }
+#list-tight { margin: 6px 0 0; color: var(--fail); }
+#list .row { padding-top: 16px; }
 #problems[open] { display: flex; flex-direction: column; max-height: calc(100vh - 60px); }
 #problems-title:focus { outline: none; }
 #problems-scroll { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold-lo) transparent; display: flex; flex-direction: column; gap: 14px; padding-right: 10px; user-select: text; }

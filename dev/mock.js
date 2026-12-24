@@ -3,7 +3,7 @@
 const q = new URLSearchParams(location.search);
 const rust = await (await fetch('/src-tauri/src/catalog.rs')).text();
 const apps = [...rust.split('pub const APPS')[1].split('pub const HUB')[0].matchAll(/App \{\s+id: "(\w+)", kanji: "([^"]+)", name: "([^"]+)", english: "([^"]+)",\s+about: "([^"]+)",([\s\S]*?)\.\.BASE/g)].map(([, id, kanji, name, english, about, rest]) => ({
-  id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '', hand: /by_hand: true/.test(rest), extra: /extra: true/.test(rest),
+  id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '', hand: /by_hand: true/.test(rest), extra: /extra: true/.test(rest), admin: /admin: true/.test(rest), later: (rest.match(/later: (\d+)/)?.[1] ?? 0) * 1048576,
 }));
 const here = q.has('fresh') ? [] : q.has('all') ? apps.map((a) => a.id) : ['hizou', 'doga', 'ongaku', 'gazou', 'shorui', 'katsudo', 'tasogare', 'zakki'];
 const old = q.has('fresh') || q.has('all') ? [] : ['ongaku', 'katsudo'];
@@ -28,7 +28,7 @@ async function job(id) {
   tell('done');
 }
 const api = {
-  view: () => ({ protected: q.has('unreadable'), version: '0.1.0', hubUpdate: null, asked: 0, complete: !q.has('incomplete'), prefs, apps: structuredClone(apps.filter((a) => a.here || a.repo)) }),
+  view: () => ({ protected: q.has('unreadable'), version: '0.1.0', hubUpdate: null, asked: 0, complete: !q.has('incomplete'), free: +(q.get('free') ?? 90000) * 1048576, prefs, apps: structuredClone(apps.filter((a) => a.here || a.repo)) }),
   check: () => wait(900), start: ({ ids }) => void ids.forEach(job), busy: () => running > 0, close_app: () => true,
   find_notes: async ({ words }) => [['Kyoto in March', 'Buy green tea near the station'], ['Shopping', 'Tea, rice, light bulbs'], ['Diary', '', true], ['Ideas', 'A tea timer that only counts time away from the screen']]
     .filter(([t, x]) => words.toLowerCase().split(' ').every((w) => (t + x).toLowerCase().includes(w))).map(([title, text, locked = false], i) => ({ title, text, path: `C:\\Notes\\${i}.md`, line: 1, locked })),

@@ -62,7 +62,7 @@ test("Seikatsu's own update shows how far it is, and nothing else begins meanwhi
     view: { hubUpdate: '2.0.0', apps: [{ id: 'demo', name: 'Demo', here: true }] }, WORKING: ['queued', 'downloading', 'checking', 'ready', 'installing'],
     toast: (t) => calls.push(t), call: (...a) => calls.push(a), attempt() {}, paint() {}, T: { event: { listen: (_, f) => { hear = f; } } },
   };
-  runInNewContext(app.slice(app.indexOf('function paintSuite()'), app.indexOf('/** Release notes')) + app.slice(app.indexOf('function get(ids)'), app.indexOf('function setupApproval')) + '\npaintSuite();', context);
+  runInNewContext(app.slice(app.indexOf('function paintSuite()'), app.indexOf('/** Release notes')) + app.slice(app.indexOf('function get(ids, sure'), app.indexOf('/** Shown before a big')) + app.slice(app.indexOf("T.event.listen('job'"), app.indexOf('function setupApproval')) + '\npaintSuite();', context);
   const said = (phase, pct, error = null) => { hear({ payload: { id: 'seikatsu', phase, pct, error } }); return [nodes.check.textContent, nodes.check.disabled, nodes['main-act'].disabled]; };
   assert.equal(nodes.check.textContent, 'Update Seikatsu to 2.0.0');
   assert.deepEqual(said('downloading', .42), ['Updating Seikatsu, 42%', true, true]);
@@ -92,6 +92,43 @@ test('an answer that comes too late does not replace a newer one', async () => {
   waiting[0]({ apps: [], is: 'old' });
   await both[0];
   assert.equal(context.view.is, 'new');
+});
+
+test('the list before a download comes from 200 MB on, or when an administrator is needed', async () => {
+  const { plan } = await import(`data:text/javascript,${encodeURIComponent(source('ui/list.js'))}`);
+  const MB = 1048576, a = (more) => ({ name: 'Demo', size: 10 * MB, later: 0, here: false, hand: false, admin: false, ...more });
+  assert.equal(plan([a()]).ask, false);
+  assert.equal(plan([a({ size: 199 * MB })]).ask, false);
+  assert.equal(plan([a({ size: 150 * MB }), a({ size: 50 * MB })]).ask, true);
+  assert.equal(plan([a(), a({ admin: true })]).ask, true);
+  // What a new installation fetches by itself counts, but not when the app is only updated.
+  const pianos = plan([a({ later: 1536 * MB })]);
+  assert.equal(pianos.ask, true);
+  assert.match(pianos.rows[0].how, /1\.5 GB more/);
+  assert.match(pianos.sum, /1\.5 GB/);
+  assert.equal(plan([a({ later: 1536 * MB, here: true })]).ask, false);
+  assert.deepEqual(plan([a({ here: true }), a({ hand: true }), a({ admin: true, hand: true })]).rows.map((r) => [r.how, r.size, r.admin]),
+    [['Updates by itself.', '10 MB', false], ['You start its setup yourself.', '10 MB', false], ['You start its setup yourself.', '10 MB', true]]);
+  const unknown = plan([a({ size: 0, admin: true }), a()]);
+  assert.equal(unknown.rows[0].size, 'size not known');
+  assert.match(unknown.sum, /at least 10 MB/);
+  assert.equal(plan([a({ size: 300 * MB })], 1000 * MB).tight, '');
+  assert.equal(plan([a({ size: 300 * MB })], null).tight, '');
+  assert.match(plan([a({ size: 300 * MB })], 100 * MB).tight, /Only 100 MB are free/);
+});
+
+test('nothing starts before the list is answered, and "Not now" changes nothing', () => {
+  const calls = [], node = () => ({ listeners: {}, addEventListener(t, f) { this.listeners[t] = f; }, replaceChildren() {}, close() { this.open = false; }, showModal() { this.open = true; } }), nodes = {};
+  const context = { $: (id) => nodes[id] ??= node(), own: null, plan: () => ({ ask: true, rows: [], sum: '', tight: '' }), view: { apps: [{ id: 'demo' }] }, picked: new Set(['demo']), jobs: new Map(),
+    paint() {}, attempt() {}, make() {}, call: (...c) => calls.push(c) };
+  runInNewContext(app.slice(app.indexOf('function get(ids, sure'), app.indexOf("T.event.listen('job'")), context);
+  context.get(['demo']);
+  assert.equal(nodes.list.open, true);
+  nodes['list-no'].listeners.click();
+  assert.deepEqual([nodes.list.open, calls.length, context.picked.size, context.jobs.size], [false, 0, 1, 0]);
+  context.get(['demo']);
+  nodes['list-yes'].onclick();
+  assert.deepEqual([nodes.list.open, calls.length, context.picked.size, context.jobs.size], [false, 1, 0, 1]);
 });
 
 test('a failed setup restores choices and a way to cancel removal', async () => {

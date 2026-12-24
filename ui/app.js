@@ -2,6 +2,7 @@
 // Copyright (c) 2026 invictus-1. Additional terms under section 7: see ADDITIONAL-TERMS.md
 
 import { crest, dust, now, open, still, wear } from './lacquer.js';
+import { plan } from './list.js';
 import { problems, watchPage } from './problems.js';
 import { MEANS, THEMES } from './themes.js';
 
@@ -335,13 +336,34 @@ async function check(force) {
   await refresh();
 }
 
-function get(ids) {
+/** Starts the downloads. `sure`: the list before a big one was shown and answered. */
+function get(ids, sure = false) {
   // Seikatsu closes for its own update, so nothing new is begun before that.
   if (own) return toast('Seikatsu is updating itself. Do this when it has opened again.');
+  const before = plan(ids.map((id) => view.apps.find((a) => a.id === id)).filter(Boolean), view.free);
+  if (before.ask && !sure) return showList(ids, before);
   for (const id of ids) { jobs.set(id, { phase: 'queued', pct: 0 }); picked.delete(id); }
   paint();
   attempt(call('start', { ids }));
 }
+
+/** Shown before a big download, or one that needs an administrator. "Not now" and Escape change nothing. */
+function showList(ids, { rows, sum, tight }) {
+  $('list-apps').replaceChildren(...rows.map((r) => {
+    const li = make('li'), how = make('span', '', r.how);
+    if (r.admin) how.append(make('em', '', ' It asks for administrator rights.'));
+    li.append(make('b', '', r.name), make('i', '', r.size), how);
+    return li;
+  }));
+  $('list-sum').textContent = sum;
+  $('list-tight').textContent = tight;
+  $('list-tight').hidden = !tight;
+  $('list-yes').onclick = () => { $('list').close(); get(ids, true); };
+  $('list').showModal();
+  $('list-apps').scrollTop = 0;
+}
+$('list-no').addEventListener('click', () => $('list').close());
+$('list').addEventListener('click', (e) => { if (e.target === $('list')) $('list').close(); });
 
 T.event.listen('job', async ({ payload: j }) => {
   if (j.phase === 'queued') warned = null;
@@ -374,7 +396,7 @@ T.event.listen('job', async ({ payload: j }) => {
 
 function setupApproval(id) {
   if (id === 'honryuu') return ' Only its optional firewall rules need an administrator.';
-  return ['saihai', 'shimatsu'].includes(id) ? ' Windows will ask for administrator approval.' : '';
+  return view.apps.find((a) => a.id === id)?.admin ? ' Windows will ask for administrator approval.' : '';
 }
 
 function show(id) {
@@ -581,7 +603,7 @@ $('win-close').addEventListener('click', async () => {
 });
 
 addEventListener('keydown', (e) => {
-  const asking = $('prefs').open || $('problems').open;
+  const asking = $('prefs').open || $('problems').open || $('list').open;
   if (e.key === 'Escape' && !asking && !e.isComposing) {
     if ($('seek').value) { e.preventDefault(); forget(); $('seek').focus(); } else if (shown) show(null);
   }
