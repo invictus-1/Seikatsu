@@ -367,8 +367,8 @@ fn start(app: AppHandle, ids: Vec<String>) {
 }
 
 #[tauri::command]
-fn cancel(hub: State<Hub>, id: String) {
-    hub.queue.cancel(&id);
+fn cancel(app: AppHandle, id: String) {
+    jobs::cancel(&app, &id);
 }
 
 #[tauri::command]

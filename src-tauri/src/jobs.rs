@@ -14,7 +14,7 @@ use std::io::Read;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
@@ -28,9 +28,40 @@ pub struct Job {
     pub error: Option<String>,
 }
 
+/// One job's place in the line. One that only waits can be cancelled on the spot; one at work stops when it looks.
+#[derive(Default)]
+struct Turn {
+    stop: AtomicBool,
+    at: AtomicU8,
+}
+const WAITS: u8 = 0;
+const WORKS: u8 = 1;
+const GONE: u8 = 2;
+
+impl Turn {
+    fn change(&self, to: u8) -> bool {
+        self.at.compare_exchange(WAITS, to, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+    }
+    /// It's this job's turn. `false`: it was cancelled while it waited, and that has been told.
+    fn take(&self) -> bool {
+        self.change(WORKS)
+    }
+    fn wait(&self) {
+        self.at.store(WAITS, Ordering::SeqCst);
+    }
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::SeqCst)
+    }
+    /// `true`: it waited, so it is over now.
+    fn cancel(&self) -> bool {
+        self.stop.store(true, Ordering::SeqCst);
+        self.change(GONE)
+    }
+}
+
 #[derive(Default)]
 pub struct Queue {
-    busy: Mutex<Vec<(&'static str, Arc<AtomicBool>)>>,
+    busy: Mutex<Vec<(&'static str, Arc<Turn>)>>,
     /// Held while a setup runs, so two batches never run setups together.
     setup: Mutex<()>,
     /// The folder with setups that are the person's to start.
@@ -46,17 +77,21 @@ impl Queue {
     }
     /// An antivirus that stops one setup may judge by who started it, and take away everything else that Seikatsu starts
     /// next, or Seikatsu itself (2026-12-08 and 2026-12-23). So after a setup was stopped, nothing that waits is started.
-    fn after(&self, e: &Fault) {
-        if e.is(Problem::Blocked) {
-            for (_, stop) in self.busy.lock().unwrap().iter() {
-                stop.store(true, Ordering::Relaxed);
-            }
-        }
+    /// Gives those that are over with this.
+    fn after(&self, e: &Fault) -> Vec<&'static str> {
+        if e.is(Problem::Blocked) { self.cancel(|_| true) } else { Vec::new() }
     }
-    pub fn cancel(&self, id: &str) {
-        if let Some((_, stop)) = self.busy.lock().unwrap().iter().find(|(i, _)| *i == id) {
-            stop.store(true, Ordering::Relaxed);
-        }
+    /// Cancels the jobs that are meant, and gives those that are over at once.
+    fn cancel(&self, meant: impl Fn(&str) -> bool) -> Vec<&'static str> {
+        let mut over = Vec::new();
+        self.busy.lock().unwrap().retain(|(id, turn)| {
+            let gone = meant(id) && turn.cancel();
+            if gone {
+                over.push(*id);
+            }
+            !gone
+        });
+        over
     }
 }
 
@@ -65,7 +100,7 @@ struct Ready {
     release: releases::Release,
     sig: Option<Vec<u8>>,
     file: PathBuf,
-    stop: Arc<AtomicBool>,
+    turn: Arc<Turn>,
 }
 
 fn tell(h: &AppHandle, id: &'static str, phase: &'static str, pct: f64, error: Option<String>) {
@@ -79,11 +114,20 @@ fn end(h: &AppHandle, id: &'static str, phase: &'static str, error: Option<Strin
 
 /// Ends a job that went wrong. Everything comes through here, so that the log's place tells nothing about the app.
 fn failed(h: &AppHandle, id: &'static str, e: Fault) {
-    h.state::<Hub>().queue.after(&e);
+    for other in h.state::<Hub>().queue.after(&e) {
+        tell(h, other, "cancelled", 1.0, None);
+    }
     if e.text() == releases::CANCELLED {
         end(h, id, "cancelled", None);
     } else {
         end(h, id, "failed", Some(e.told()));
+    }
+}
+
+/// A click on Cancel.
+pub fn cancel(h: &AppHandle, id: &str) {
+    for over in h.state::<Hub>().queue.cancel(|i| i == id) {
+        tell(h, over, "cancelled", 1.0, None);
     }
 }
 
@@ -138,7 +182,7 @@ pub fn clean_old(base: &Path, dir: &Path) {
     let _ = std::fs::remove_dir(dir);
 }
 
-fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Ready, Fault> {
+fn fetch(h: &AppHandle, app: &'static App, turn: Arc<Turn>) -> Result<Ready, Fault> {
     tell(h, app.id, "downloading", 0.0, None);
     let release = releases::latest(app)?;
     h.state::<Hub>().remember(app.id, &release);
@@ -150,7 +194,7 @@ fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Read
             last = Instant::now();
             tell(h, app.id, "downloading", pct, None);
         }
-        !stop.load(Ordering::Relaxed)
+        !turn.stopped()
     })
     .and_then(|()| {
         tell(h, app.id, "checking", 1.0, None);
@@ -161,7 +205,7 @@ fn fetch(h: &AppHandle, app: &'static App, stop: Arc<AtomicBool>) -> Result<Read
         }
     });
     match got {
-        Ok(sig) => Ok(Ready { app, release, sig, file, stop }),
+        Ok(sig) => Ok(Ready { app, release, sig, file, turn }),
         Err(e) => {
             clean(&file);
             Err(e)
@@ -209,7 +253,7 @@ fn hold(r: &Ready) -> Result<publisher::Checked, Fault> {
     let data = read_setup(&held.file, r.release.size)?;
     releases::verify(r.app, &r.release, &data, r.sig.as_deref())?;
     releases::right_version(r.app, &r.release, &held.path)?;
-    if r.stop.load(Ordering::Relaxed) {
+    if r.turn.stopped() {
         return Err(releases::CANCELLED.into());
     }
     Ok(held)
@@ -242,7 +286,7 @@ fn not_older(r: &Ready, before: Option<&installed::Found>) -> Result<(), Fault> 
 
 /// Checks a setup and puts it in the folder for the person, who starts it.
 fn hand_over(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
-    if r.stop.load(Ordering::Relaxed) {
+    if r.turn.stopped() {
         return Ok("cancelled");
     }
     let hub = h.state::<Hub>();
@@ -264,7 +308,7 @@ fn hand_over(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
 fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     let hub = h.state::<Hub>();
     let before = hub.find(r.app);
-    if r.stop.load(Ordering::Relaxed) {
+    if r.turn.stopped() {
         return Ok("cancelled");
     }
     not_older(r, before.as_ref())?;
@@ -344,12 +388,29 @@ mod tests {
     fn after_a_blocked_setup_nothing_else_is_started() {
         let q = Queue::default();
         *q.busy.lock().unwrap() = vec![("kura", Default::default()), ("doga", Default::default())];
-        let left = || q.busy.lock().unwrap().iter().filter(|(_, stop)| !stop.load(Ordering::Relaxed)).count();
+        let left = || q.busy.lock().unwrap().len();
         q.after(&Fault::new(Problem::SetupEnd, Detail::None, "x"));
         q.after(&Fault::new(Problem::Cut, Detail::None, "x"));
         assert_eq!(left(), 2);
-        q.after(&unstarted(std::io::Error::from_raw_os_error(225)));
+        assert_eq!(q.after(&unstarted(std::io::Error::from_raw_os_error(225))), ["kura", "doga"]);
         assert_eq!(left(), 0);
+    }
+
+    #[test]
+    fn a_job_that_waits_is_cancelled_at_once() {
+        let q = Queue::default();
+        let (waits, works) = (Arc::new(Turn::default()), Arc::new(Turn::default()));
+        assert!(works.take());
+        *q.busy.lock().unwrap() = vec![("kura", waits.clone()), ("doga", works.clone())];
+        assert_eq!(q.cancel(|i| i == "kura"), ["kura"]);
+        // Over: its turn never comes, and the same app can be asked for again.
+        assert!(!waits.take() && q.busy.lock().unwrap().len() == 1);
+        // One at work stops by itself, and is still there until then.
+        assert!(q.cancel(|i| i == "doga").is_empty());
+        assert!(works.stopped() && q.busy.lock().unwrap().len() == 1);
+        // It had just finished its download: it gets its turn, and stops there.
+        works.wait();
+        assert!(works.take() && works.stopped());
     }
 
     #[test]
@@ -412,7 +473,7 @@ mod tests {
 
     #[test]
     fn a_missing_registration_does_not_allow_a_hub_downgrade() {
-        let mut r = Ready { app: &catalog::HUB, release: Default::default(), sig: None, file: PathBuf::new(), stop: Default::default() };
+        let mut r = Ready { app: &catalog::HUB, release: Default::default(), sig: None, file: PathBuf::new(), turn: Default::default() };
         r.release.version = "0.4.2".into();
         assert!(not_older(&r, None).is_err());
         r.release.version = "999.0.0".into();
@@ -434,9 +495,9 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
         let mut busy = hub.queue.busy.lock().unwrap();
         for app in ids.iter().filter_map(|id| catalog::find(id)).filter(|a| a.repo.is_some()) {
             if !busy.iter().any(|(i, _)| *i == app.id) {
-                let stop = Arc::new(AtomicBool::new(false));
-                busy.push((app.id, stop.clone()));
-                list.push((app, stop));
+                let turn = Arc::new(Turn::default());
+                busy.push((app.id, turn.clone()));
+                list.push((app, turn));
             }
         }
     }
@@ -449,14 +510,15 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
         let (h, work, send) = (h.clone(), work.clone(), send.clone());
         std::thread::spawn(move || loop {
             let next = work.lock().unwrap().next();
-            let Some((app, stop)) = next else { break };
-            if stop.load(Ordering::Relaxed) {
-                end(&h, app.id, "cancelled", None);
+            let Some((app, turn)) = next else { break };
+            if !turn.take() {
                 continue;
             }
-            match fetch(&h, app, stop) {
+            match fetch(&h, app, turn) {
                 Ok(r) => {
+                    // Told first: once it waits, it can be cancelled.
                     tell(&h, app.id, "ready", 1.0, None);
+                    r.turn.wait();
                     let _ = send.send(r);
                 }
                 Err(e) => failed(&h, app.id, e),
@@ -484,9 +546,10 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
             let hub = h.state::<Hub>();
             let result = {
                 let _one = hub.queue.setup.lock().unwrap();
-                run(&h, &r)
+                r.turn.take().then(|| run(&h, &r))
             };
             clean(&r.file);
+            let Some(result) = result else { return };
             match result {
                 Ok(phase) => end(&h, r.app.id, phase, None),
                 Err(e) => failed(&h, r.app.id, e),
@@ -497,8 +560,9 @@ pub fn start(h: AppHandle, ids: Vec<String>) {
         // Last, so nobody starts one of these while another setup runs.
         let mut any = false;
         for r in yours {
-            let result = hand_over(&h, &r);
+            let result = r.turn.take().then(|| hand_over(&h, &r));
             clean(&r.file);
+            let Some(result) = result else { continue };
             any |= result == Ok("yours");
             match result {
                 Ok(phase) => end(&h, r.app.id, phase, None),
