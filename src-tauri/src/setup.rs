@@ -395,6 +395,11 @@ mod tests {
         assert!(listed && start.is_file() && left.contains("desktop") && !left.contains("Start menu"), "{left}");
         assert_eq!(fs::read(dir.join(EXE)).unwrap(), b"the new one");
         assert!(!dir.join("Seikatsu.new").exists());
+        // The one in the Start menu is refused too.
+        let taken = root.join("taken.lnk");
+        fs::create_dir_all(&taken).unwrap();
+        let left = install_from(&me, &dir, &taken, &desk, true, || (), |_, _| Ok(())).unwrap();
+        assert!(left.contains("desktop") && left.contains("Start menu"), "{left}");
         // Nothing refused, nothing said.
         fs::remove_dir(&desk).unwrap();
         assert_eq!(install_from(&me, &dir, &start, &desk, true, || (), |_, _| Ok(())).unwrap(), "");
@@ -405,7 +410,6 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-    /// A program of Windows' own stands in for a newer Seikatsu: its version is 10 or more.
     /// A made-up program that is held open stands in for a Seikatsu opened by hand while it is being updated.
     #[test]
     fn a_seikatsu_opened_during_its_update_is_asked_to_close() {
@@ -422,6 +426,7 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// A program of Windows' own stands in for a newer Seikatsu: its version is 10 or more.
     #[test]
     fn an_older_setup_leaves_a_newer_seikatsu_alone() {
         use std::fs;
