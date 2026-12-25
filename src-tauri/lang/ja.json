@@ -70,10 +70,10 @@
     "フォルダーの中で1つずつダブルクリックしてください：{apps}。"
   ],
   "Download": "ダウンロード",
-  "Download setup": "インストーラーを入手",
-  "Download updates": "アップデートを入手",
+  "Download setup": "インストーラーをダウンロード",
+  "Download updates": "アップデートをダウンロード",
   "Download {n} setups": [
-    "{n}個のインストーラーを入手"
+    "{n}個のインストーラーをダウンロード"
   ],
   "Downloading": "ダウンロード",
   "Downloads torrents through your VPN and pauses if it drops. You can also use it without one.": "VPN経由でTorrentをダウンロードし、VPNが切れると一時停止します。VPNなしでも使えます。",
