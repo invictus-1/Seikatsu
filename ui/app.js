@@ -558,6 +558,8 @@ $('prefs-open').addEventListener('click', () => {
   $('p-motion').checked = view.prefs.motion;
   $('p-quiet').checked = !!view.prefs.quietArt;
     $('reset-note').hidden = !view.protected;
+  // Without this a screen reader reads out every choice in it before the first one.
+  $('prefs').setAttribute('aria-describedby', view.protected ? 'reset-why' : 'about-hub');
   $('prefs').showModal();
 });
 $('reset-ask').addEventListener('click', () => {

@@ -226,3 +226,10 @@ test('the page offers the languages that Rust knows, and only complete ones', ()
     if (lang !== 'en') assert.equal(Object.keys(table(lang)).join(), all);
   }
 });
+
+test('a screen reader is told what Preferences are in one sentence, not all that is in them', () => {
+  const open = app.slice(app.indexOf("$('prefs-open').addEventListener"), app.indexOf("$('prefs').showModal()"));
+  const [, broken, usual] = open.match(/\$\('prefs'\)\.setAttribute\('aria-describedby', view\.protected \? '([\w-]+)' : '([\w-]+)'\)/);
+  const page = source('ui/index.html'), prefs = page.slice(page.indexOf('<dialog id="prefs"'), page.indexOf('<dialog id="problems"'));
+  for (const id of [broken, usual]) assert.match(prefs, new RegExp(`<p id="${id}"`));
+});
