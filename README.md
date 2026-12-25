@@ -20,6 +20,7 @@ Free · No account · No administrator needed
 - 🗝️ **Open, read, remove.** Select an app to open it or its settings, see what's new or uninstall it. **Uninstall** runs the app's own uninstaller; if Seikatsu can't vouch for it, Windows' list of apps opens instead.
 - 🖋️ **Find a note.** With Zakki 1.6.0 or newer, type a word (or press **Ctrl+F**) to search your notes, and click one to open it. The search stays on your PC.
 - 🩹 **See what went wrong.** **Preferences**, then **Problems** lists it with something to try. It never says which apps you have, and it's never sent anywhere.
+- 🌏 **English, Deutsch, Español, Русский, 中文, 日本語 and 한국어.** In the language of Windows, or the one you choose under **Preferences**.
 
 ## Nine themes
 
