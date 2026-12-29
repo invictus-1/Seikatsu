@@ -40,9 +40,9 @@ test('only a complete check says everything is up to date', () => {
   const state = [/^const current = .*$/m, /^const suite = .*$/m, /^const onTray = .*$/m].map((l) => app.match(l)[0]).join('\n') + '\n' + app.slice(app.indexOf('function paintSuite()'), app.indexOf('/** Release notes'));
   const render = ({ complete, latest = '1.0.0', checking = false, more = false, tray = 'apps' }) => {
     const nodes = { crest: { dataset: {}, classList: { toggle() {} } }, trays: { children: [] } };
-    const apps = [{ id: 'demo', here: true, installed: '1.0.0', latest }];
-    if (more) apps.push({ id: 'other', here: false, installed: null, latest: '2.0.0' });
-    apps.push({ id: 'small', extra: true, name: 'Small', here: false, installed: null, latest: '1.0.0' });
+    const apps = [{ id: 'demo', tray: 'apps', here: true, installed: '1.0.0', latest }];
+    if (more) apps.push({ id: 'other', tray: 'apps', here: false, installed: null, latest: '2.0.0' });
+    apps.push({ id: 'small', tray: 'extras', name: 'Small', here: false, installed: null, latest: '1.0.0' });
     runInNewContext(state + '\npaintSuite();', { ...words,
       $: id => nodes[id] ??= {}, checking, tray, own: null, crest() {}, now: () => ({ id: 'royal' }),
       picked: new Set(), updates: () => [], yours: () => [], working: () => false,
@@ -55,6 +55,7 @@ test('only a complete check says everything is up to date', () => {
   assert.match(render({ complete: true, more: true }), /^Everything is up to date/);
   // A small tool that isn't here doesn't make the suite incomplete, and has its own words.
   assert.match(render({ complete: true, tray: 'extras' }), /^Extras/);
+  assert.match(render({ complete: true, tray: 'desktop' }), /^Your desktop/);
   // Still checking, an incomplete check, or a version that couldn't be compared: neutral words.
   for (const s of [render({ complete: true, checking: true }), render({ complete: false }), render({ complete: true, latest: null }),
                    render({ complete: false, more: true }), render({ complete: true, checking: true, more: true }), render({})]) {

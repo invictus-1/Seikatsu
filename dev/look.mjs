@@ -16,6 +16,8 @@ const PAGES = {
   all: ['ui/index.html?all', ''],
   fresh: ['ui/index.html?fresh', "document.getElementById('main-act').click()"],
   extras: ['ui/index.html', "document.querySelector('[data-tray=extras]').click()"],
+  desktop: ['ui/index.html?current', "document.querySelector('[data-tray=desktop]').click()"],
+  desk: ['ui/index.html?all', "document.querySelector('[data-tray=desktop]').click(); document.querySelector('[data-id=kaido]').click()"],
   detail: ['ui/index.html', "document.querySelector('[data-id=ongaku]').click()"],
   hand: ['ui/index.html?fresh', "document.querySelector('[data-id=saihai]').click()"],
   notes: ['ui/index.html', "{ const s = document.getElementById('seek'); s.value = 'tea'; s.dispatchEvent(new Event('input')); }"],

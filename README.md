@@ -50,6 +50,14 @@ Every app has its own page, with its own download and a place to report problems
 
 </div>
 
+**Desktop** holds two programs in place of Windows' own Explorer, Start menu and taskbar. Each works without the other, and both give Windows' own back whenever you like:
+
+<div align="center">
+
+<a href="https://github.com/invictus-1/Shukuba"><img src="docs/apps/kaido.svg" width="32%" alt="Kaidō: File Manager"></a> <a href="https://github.com/invictus-1/Shukuba"><img src="docs/apps/noren.svg" width="32%" alt="Noren: Start Menu &amp; Taskbar"></a>
+
+</div>
+
 ## Install
 
 1. Download `Seikatsu-Setup` from the [latest release](https://github.com/invictus-1/Seikatsu/releases/latest) and run it.

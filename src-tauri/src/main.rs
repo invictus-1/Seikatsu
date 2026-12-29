@@ -256,8 +256,8 @@ struct Card {
     admin: bool,
     /// Bytes that a new installation downloads on top of the setup.
     later: u64,
-    /// It has its place under Extras.
-    extra: bool,
+    /// The tab it has its place under.
+    tray: catalog::Tray,
     repo: Option<&'static str>,
     installed: Option<String>,
     here: bool,
@@ -294,7 +294,7 @@ fn card(hub: &Hub, app: &'static App) -> Card {
         hand: app.by_hand,
         admin: app.admin,
         later: app.later << 20,
-        extra: app.extra,
+        tray: app.tray,
         repo: app.repo,
         here: found.is_some(),
         removable: found.as_ref().is_some_and(|f| f.uninstall.is_some()),

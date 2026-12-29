@@ -51,13 +51,23 @@ pub struct App {
     pub signed: Signed,
     /// Nothing older is ever installed, even if GitHub should offer it again.
     pub least: &'static str,
-    /// A small tool beside the suite: it has its place under Extras and no petal in the crest.
-    pub extra: bool,
+    pub tray: Tray,
+}
+
+/// The tab an app has its place under. Only those under Apps have a petal in the crest.
+#[derive(serde::Serialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Tray {
+    Apps,
+    /// Small tools beside the suite.
+    Extras,
+    /// In place of Windows' own Explorer, Start menu and taskbar.
+    Desktop,
 }
 
 const BASE: App = App {
     id: "", kanji: "", name: "", english: "", about: "", repo: None, asset: "", exe: "", key: "", dirs: &[], update: &[],
-    quit: None, closes_itself: false, still_open: None, admin: false, by_hand: false, settings_since: None, later: 0, note: "", signed: Signed::No, least: "0.0.0", extra: false,
+    quit: None, closes_itself: false, still_open: None, admin: false, by_hand: false, settings_since: None, later: 0, note: "", signed: Signed::No, least: "0.0.0", tray: Tray::Apps,
 };
 
 /// The suite's own signing key, for Seikatsu and the apps without one of their own.
@@ -183,7 +193,22 @@ pub const APPS: &[App] = &[
         id: "hikyaku", kanji: "飛脚", name: "Hikyaku", english: "File Copier",
         about: "Copies and moves files, many at once, and reads every copy back to prove that it is right. If something interrupts it, it goes on where it was.",
         repo: Some("invictus-1/Hikyaku"), asset: "Hikyaku-Setup-", exe: "Hikyaku.exe", key: "Hikyaku", dirs: &[r"Programs\Hikyaku"], update: &["--silent"],
-        closes_itself: true, still_open: Some(2), settings_since: Some("1.0.0"), least: "1.0.0", signed: Signed::Minisign(SUITE), extra: true,
+        closes_itself: true, still_open: Some(2), settings_since: Some("1.0.0"), least: "1.0.0", signed: Signed::Minisign(SUITE), tray: Tray::Extras,
+        ..BASE
+    },
+    // These two share a page and a version. Each is one of a kind on the PC, so the person starts the setup.
+    App {
+        id: "kaido", kanji: "街道", name: "Kaidō", english: "File Manager",
+        about: "Takes the place of Explorer. Folders open at once, what you delete comes back in a moment, and it finds files on all your drives while you type. You can give Explorer back at any time.",
+        repo: Some("invictus-1/Shukuba"), asset: "Kaido-Setup-", exe: "Kaido.exe", key: "Kaido", dirs: &[r"Programs\Kaido"], update: &["--silent"],
+        closes_itself: true, still_open: Some(2), by_hand: true, least: "1.0.0", signed: Signed::Minisign(SUITE), tray: Tray::Desktop,
+        ..BASE
+    },
+    App {
+        id: "noren", kanji: "暖簾", name: "Noren", english: "Start Menu & Taskbar",
+        about: "A Start menu, and a taskbar if you want one. It opens at once, even when the PC is busy, and finds programs, settings and files while you type. You can give Windows' own back at any time.",
+        repo: Some("invictus-1/Shukuba"), asset: "Noren-Setup-", exe: "Noren.exe", key: "Noren", dirs: &[r"Programs\Noren"], update: &["--silent"],
+        closes_itself: true, still_open: Some(2), by_hand: true, settings_since: Some("1.0.0"), least: "1.0.0", signed: Signed::Minisign(SUITE), tray: Tray::Desktop,
         ..BASE
     },
 ];
@@ -214,6 +239,19 @@ mod tests {
         assert!(matches!(a.signed, Signed::Minisign(SUITE)));
     }
 
+    /// As in the setups of Shukuba (宿場/kaido and 宿場/noren), which share one release.
+    #[test]
+    fn kaido_and_noren_are_told_apart_in_their_one_release() {
+        let (k, n) = (find("kaido").unwrap(), find("noren").unwrap());
+        assert_eq!((k.asset, k.exe, k.key, k.dirs), ("Kaido-Setup-", "Kaido.exe", "Kaido", &[r"Programs\Kaido"][..]));
+        assert_eq!((n.asset, n.exe, n.key, n.dirs), ("Noren-Setup-", "Noren.exe", "Noren", &[r"Programs\Noren"][..]));
+        for a in [k, n] {
+            assert!(a.repo == Some("invictus-1/Shukuba") && a.by_hand && !a.admin && a.tray == Tray::Desktop && a.still_open == Some(2), "{}", a.id);
+        }
+        // Only Noren opens its settings from outside.
+        assert!(k.settings_since.is_none() && n.settings_since == Some("1.0.0"));
+    }
+
     /// As in their own setups: Saihai and Shimatsu are for everyone on the PC.
     #[test]
     fn the_list_before_a_download_knows_who_asks_for_an_administrator() {
@@ -227,7 +265,7 @@ mod tests {
     fn every_app_has_its_petal_and_pictures() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let text = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
-        let petals = APPS.iter().filter(|a| !a.extra).count();
+        let petals = APPS.iter().filter(|a| a.tray == Tray::Apps).count();
         assert!(text("ui/setup.js").contains(&format!("const PETALS = {petals};")));
         let (readme, themes) = (text("README.md"), text("ui/themes.js"));
         for a in APPS {

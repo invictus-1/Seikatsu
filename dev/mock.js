@@ -5,10 +5,10 @@ import { tr } from '../ui/words.js';
 const q = new URLSearchParams(location.search);
 const rust = await (await fetch('/src-tauri/src/catalog.rs')).text();
 const apps = [...rust.split('pub const APPS')[1].split('pub const HUB')[0].matchAll(/App \{\s+id: "(\w+)", kanji: "([^"]+)", name: "([^"]+)", english: "([^"]+)",\s+about: "([^"]+)",([\s\S]*?)\.\.BASE/g)].map(([, id, kanji, name, english, about, rest]) => ({
-  id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '', hand: /by_hand: true/.test(rest), extra: /extra: true/.test(rest), admin: /admin: true/.test(rest), later: (rest.match(/later: (\d+)/)?.[1] ?? 0) * 1048576,
+  id, kanji, name, english, about, repo: rest.match(/repo: Some\("([^"]+)/)?.[1] ?? null, note: rest.match(/note: "([^"]+)/)?.[1] ?? '', hand: /by_hand: true/.test(rest), tray: (rest.match(/tray: Tray::(\w+)/)?.[1] ?? 'Apps').toLowerCase(), admin: /admin: true/.test(rest), later: (rest.match(/later: (\d+)/)?.[1] ?? 0) * 1048576,
 }));
 const here = q.has('fresh') ? [] : q.has('all') ? apps.map((a) => a.id) : ['hizou', 'doga', 'ongaku', 'gazou', 'shorui', 'katsudo', 'tasogare', 'zakki'];
-const old = q.has('fresh') || q.has('all') ? [] : ['ongaku', 'katsudo'];
+const old = q.has('fresh') || q.has('all') || q.has('current') ? [] : ['ongaku', 'katsudo'];
 for (const a of apps) {
   Object.assign(a, { checked: 1797334800, here: here.includes(a.id), update: old.includes(a.id), latest: a.repo && '1.2.0', size: a.repo ? (a.name.length * 7 + 3) * 1048576 : 0, settings: true, searches: a.id === 'zakki', removable: true, notes: '## New\n- **Faster** opening\n- A `quiet` fix for [long names](x)', date: '' });
   a.installed = a.here ? (a.update ? '1.1.0' : '1.2.0') : null;

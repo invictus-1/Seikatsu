@@ -18,7 +18,7 @@ const make = (tag, cls, text) => Object.assign(document.createElement(tag), { cl
 
 let view = { apps: [], prefs: {} };
 let shown = null; // the app whose page is open
-let tray = 'apps'; // or 'extras', the small tools beside the suite
+let tray = 'apps'; // or 'extras', the small tools beside the suite, or 'desktop', in place of Windows' own
 let checking = false;
 let found = null; // {words, notes} or {words, error} while Zakki's notes are searched
 let own = null; // Seikatsu's own update, {phase, pct}
@@ -32,8 +32,8 @@ const yours = () => view.apps.filter((a) => jobs.get(a.id)?.phase === 'yours'); 
 const updates = () => view.apps.filter((a) => a.update && jobs.get(a.id)?.phase !== 'yours');
 // The last check had every answer and every version could be compared: only then is "up to date" true.
 const current = () => !!view.complete && !view.apps.some((a) => a.here && (!a.installed || !a.latest));
-const suite = () => view.apps.filter((a) => !a.extra);
-const onTray = () => view.apps.filter((a) => !!a.extra === (tray === 'extras'));
+const suite = () => view.apps.filter((a) => a.tray === 'apps');
+const onTray = () => view.apps.filter((a) => a.tray === tray);
 const mb = (n) => (n ? megabytes(n) : '');
 
 function toast(text) {
@@ -128,7 +128,7 @@ addEventListener('resize', fillRow);
 
 function paintSuite() {
   const run = view.apps.filter((a) => working(a.id));
-  const up = updates(), here = onTray(), have = here.filter((a) => a.here).length, extras = tray === 'extras';
+  const up = updates(), here = onTray(), have = here.filter((a) => a.here).length;
   // Drawn again only for a change, so its own movement isn't cut short.
   const kinds = suite().map((a) => (a.update ? 'update' : a.here ? 'have' : '')), key = [now().id, ...kinds].join();
   if ($('crest').dataset.key !== key) $('crest').innerHTML = crest(kinds, now(), suite().map((a) => a.kanji));
@@ -161,11 +161,16 @@ function paintSuite() {
     head = count('{n} setups for you', list.length);
     sub = count('Double-click them one by one in the folder: {apps}.', list.length, { apps: facts(...list.map((a) => a.name)) });
     act.textContent = tr('Show the folder');
-  } else if (extras) {
+  } else if (tray === 'extras') {
     head = tr('Extras');
     sub = tr('Small tools beside the suite. More will join them.');
     act.hidden = have === here.length;
     act.textContent = have || here.length > 1 ? tr('Select the rest') : tr('Select {name}', here[0]);
+  } else if (tray === 'desktop') {
+    head = tr('Your desktop');
+    sub = tr('In place of Explorer and the Start menu. Each works on its own.');
+    act.hidden = have === here.length;
+    act.textContent = have ? tr('Select the rest') : tr('Select both');
   } else if (have === here.length) {
     head = tr('The set is complete');
     sub = !checking && current() ? count('All {n} apps are here and up to date.', have) : count('All {n} apps are installed.', have);
@@ -185,9 +190,9 @@ function paintSuite() {
     const on = b.dataset.tray === tray;
     b.setAttribute('aria-selected', String(on));
     b.tabIndex = on ? 0 : -1;
-    b.classList.toggle('news', !on && up.some((a) => !!a.extra === (b.dataset.tray === 'extras')));
+    b.classList.toggle('news', !on && up.some((a) => a.tray === b.dataset.tray));
   }
-  $('trays').hidden = !view.apps.some((a) => a.extra);
+  $('trays').hidden = view.apps.every((a) => a.tray === 'apps');
 }
 /** Release notes as plain text, without their markdown marks. */
 const plain = (md) => md.replace(/\r/g, '').replace(/<[^>]+>/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^#+\s*/gm, '').replace(/^\s*[-*]\s+/gm, '• ').replace(/[*_`]{1,3}([^*_`\n]+)[*_`]{1,3}/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
@@ -297,7 +302,7 @@ $('side').addEventListener('keydown', (e) => {
 });
 
 function paint() {
-  $('grid').setAttribute('aria-label', tray === 'extras' ? tr('Extras') : tr('Apps'));
+  $('grid').setAttribute('aria-label', tray === 'extras' ? tr('Extras') : tray === 'desktop' ? tr('Desktop') : tr('Apps'));
   buildGrid();
   view.apps.forEach(paintTile);
   paintSuite();
@@ -498,7 +503,8 @@ $('trays').addEventListener('click', (e) => e.target.dataset.tray && pull(e.targ
 $('trays').addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   e.preventDefault();
-  pull(tray === 'apps' ? 'extras' : 'apps');
+  const all = [...$('trays').children].map((b) => b.dataset.tray);
+  pull(all[(all.indexOf(tray) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]);
   $('trays').querySelector('[aria-selected="true"]').focus();
 });
 
