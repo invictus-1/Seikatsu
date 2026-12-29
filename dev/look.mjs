@@ -41,7 +41,7 @@ const server = createServer((q, r) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const edge = spawn(join(process.env['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'), ['--headless=new', '--mute-audio', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'seikatsu-look-'))}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const edge = spawn(join(process.env['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'), ['--headless=new', '--disable-extensions', '--mute-audio', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'seikatsu-look-'))}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 process.on('exit', () => edge.kill());
 const over = setTimeout(() => { console.log('FAIL too long'); edge.kill(); process.exit(1); }, 9 * 60000);
 const browser = await new Promise((r) => { let said = ''; edge.stderr.on('data', (d) => { said += d; const m = said.match(/ws:\/\/127[^\s]+/); if (m) r(m[0]); }); });
