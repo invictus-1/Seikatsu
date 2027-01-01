@@ -164,13 +164,18 @@ dialog .row { justify-content: flex-end; }
 #problems-said { margin-right: auto; }
 #problems [hidden] { display: none; }
 
-@media (min-width: 1500px) { #grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile .kanji { font-size: clamp(38px, 9.1vh, 84px); } }
+#grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 1500px) { .tile .kanji { font-size: clamp(38px, 9.1vh, 84px); } }
 @media (max-height: 700px) { dialog { padding: 18px 26px; } dialog .small { margin: 8px 0 12px; } #prefs :is(.switch, .choice) { min-height: 32px; } #prefs .swatch .crest { width: 50px; height: 50px; } #detail .big { font-size: 76px; } }
 
 /* Put the status beside the name when two columns would cut the description short. */
 @media (max-width: 1160px) {
   :root:not([data-theme="royal"]) .tile .english { grid-column: 1 / -1; }
   :root:not([data-theme="royal"]) .tile .state { grid-row: 1; align-self: baseline; }
+}
+@media (max-width: 1499px) {
+  :root:not([data-theme="royal"]) .four .tile .english { grid-column: 1 / -1; }
+  :root:not([data-theme="royal"]) .four .tile .state { grid-row: 1; align-self: baseline; }
 }
 
 /* Which apps lie in the tray */

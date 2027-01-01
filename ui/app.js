@@ -106,10 +106,13 @@ function buildGrid() {
 
 /** Whatever the number of apps, the tray has no holes: the first tile takes two places, then the last ones. */
 function fillRow() {
-  const tiles = [...document.querySelectorAll('.tile')], n = tiles.length, c = innerWidth >= 1500 ? 4 : 3;
+  const tiles = [...document.querySelectorAll('.tile')], n = tiles.length;
+  // Four in a row in a wide window, and already in a usual one if three would push the last apps below its edge.
+  const c = innerWidth >= 1500 || (innerWidth >= 1180 && Math.ceil(n / 3) * 142 > $('grid').clientHeight - 20) ? 4 : 3;
   $('grid').style.gridTemplateColumns = '';
   tiles.forEach((t) => { t.style.gridColumn = ''; });
   $('grid').classList.toggle('few', n < c);
+  $('grid').classList.toggle('four', c === 4);
   if (now().hang && n) return hangRows(tiles);
   const holes = n < c ? 0 : (c - (n % c)) % c;
   tiles.forEach((t, i) => t.classList.toggle('wide', [0, n - 1, n - 2].slice(0, holes).includes(i)));
@@ -122,7 +125,10 @@ function hangRows(tiles) {
   const rows = [1, 2, 3, 4, 5].reduce((a, b) => (wide(b) > wide(a) ? b : a)), most = Math.ceil(room / rows);
   const middle = [...Array(rows).keys()].sort((a, b) => Math.abs(a - (rows - 1) / 2) - Math.abs(b - (rows - 1) / 2)).slice(0, n % rows);
   $('grid').style.gridTemplateColumns = `repeat(${most * 2}, minmax(0, 1fr))`;
-  $('grid').style.setProperty('--wide', `${Math.floor(wide(rows))}px`);
+  const w = Math.floor(wide(rows));
+  $('grid').style.setProperty('--wide', `${w}px`);
+  // The narrowest ones may be longer, where the rows leave room: a description can take three lines.
+  $('grid').style.setProperty('--tall', `${Math.floor(Math.min(w < 112 ? w * 1.75 : w * 1.4634, H / rows - 8))}px`);
   for (let row = 0, i = 0; row < rows; row++) {
     const long = Math.floor(n / rows) + (middle.includes(row) ? 1 : 0);
     for (let k = 0; k < long; k++, i++) tiles[i].style.gridColumn = `${1 + most - long + k * 2} / span 2`;

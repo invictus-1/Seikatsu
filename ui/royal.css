@@ -57,7 +57,7 @@
 
 /* The apps hang in rows, as on the profile. app.js picks the rows. */
 [data-theme="royal"] #grid { gap: 0; padding: 0 20px 18px 10px; grid-auto-rows: minmax(0, 1fr); overflow: hidden; }
-[data-theme="royal"] .tile { container-type: size; justify-self: center; align-self: center; width: var(--wide); height: calc(var(--wide) * 1.4634); padding: 0; overflow: visible; border: 0 !important; border-radius: 0; background: url(royal/scroll.svg) center / 100% 100% no-repeat !important; box-shadow: none !important; transform-origin: 50% 2%; animation: unroll .8s var(--ease) backwards, hang 4.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * 45ms + var(--wait, 0ms)), calc(var(--i) * -1.37s); filter: drop-shadow(0 7px 9px #0c021c80); color: var(--ink); }
+[data-theme="royal"] .tile { container-type: size; justify-self: center; align-self: center; width: var(--wide); height: var(--tall); padding: 0; overflow: visible; border: 0 !important; border-radius: 0; background: url(royal/scroll.svg) center / 100% 100% no-repeat !important; box-shadow: none !important; transform-origin: 50% 2%; animation: unroll .8s var(--ease) backwards, hang 4.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * 45ms + var(--wait, 0ms)), calc(var(--i) * -1.37s); filter: drop-shadow(0 7px 9px #0c021c80); color: var(--ink); }
 [data-theme="royal"] .tile:hover { transform: translateY(-3px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
 /* The paper */
 [data-theme="royal"] .tile::before { inset: auto; left: 8.2%; top: 15.5%; width: 83.6%; height: 74%; z-index: -1; opacity: 1; background: linear-gradient(140deg, #ece5f3, #ddd1ea); transition: none; }
@@ -96,6 +96,12 @@
   [data-theme="royal"] .tile .kanji { top: 19%; width: 43cqw; height: 43cqw; margin-left: -21.5cqw; }
   [data-theme="royal"] .tile .ring { top: 16.2%; width: 51cqw; height: 51cqw; margin-left: -25.5cqw; }
   [data-theme="royal"] .tile .who { top: 51.5%; bottom: 11.6%; }
+}
+@container (max-width: 112px) {
+  [data-theme="royal"] .tile .kanji { top: 17.6%; }
+  [data-theme="royal"] .tile .ring { top: 15.4%; }
+  [data-theme="royal"] .tile .who { top: 45.5%; }
+  [data-theme="royal"] .tile .name { letter-spacing: .05em; margin-right: -.05em; }
 }
 .tile .ring, .slab { display: none; }
 [data-theme="royal"] :is(.tile .ring, .slab) { display: block; }
@@ -154,7 +160,7 @@ body > .slab .crane { left: 15%; top: 84px; }
 @keyframes unroll { from { clip-path: inset(-20px -20px 81% -20px); } to { clip-path: inset(-20px -20px 3% -20px); } }
 @keyframes hang { from { rotate: -.6deg; } to { rotate: .6deg; } }
 [data-theme="royal"] .tile .play { inset: auto 0; top: 92.1%; height: 5.85%; opacity: 1; background: url(royal/roller.svg) center / 100% 100%; animation: roll .8s var(--ease) backwards; animation-delay: calc(var(--i) * 45ms + var(--wait, 0ms)); }
-@keyframes roll { from { transform: translateY(-114cqw); } }
+@keyframes roll { from { transform: translateY(-77.9cqh); } }
 [data-theme="royal"] .tile:is(:hover, :focus-visible) { animation-play-state: running, paused; }
 /* Ink wells up, and the ring is painted. Pointing at an app paints it again. */
 [data-theme="royal"] .tile .ring { transition: --done .3s linear; }

@@ -90,4 +90,6 @@
 .vein::before { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 42%, #fffdf0 50%, transparent 58%); animation: run 8s ease-in-out infinite; }
 @keyframes run { from { transform: translateX(-100%); } 70%, to { transform: translateX(100%); } }
 
-.asleep :is(#scene, .slab) :is(*, *::before), .asleep :is(.glint, .petals, #headline, #detail h1, .tile .play) { animation-play-state: paused !important; }
+.asleep :is(#scene, .slab) :is(*, *::before), .asleep :is(.glint, .petals, #headline, #detail h1) { animation-play-state: paused !important; }
+/* Royal Wisteria's roller only comes down once. Held, it would lie across the icons of a window that opened behind another one. */
+.asleep:not([data-theme="royal"]) .tile .play { animation-play-state: paused !important; }

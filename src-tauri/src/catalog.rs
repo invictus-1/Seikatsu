@@ -192,6 +192,14 @@ pub const APPS: &[App] = &[
         ..BASE
     },
     App {
+        id: "akari", kanji: "灯り", name: "Akari", english: "PC Lighting",
+        about: "All the lights of your PC in one place: mainboard, fans, keyboard, mouse and more, from nearly all makers. Eight themes light them up.",
+        repo: Some("invictus-1/Akari"), asset: "Akari-Setup-", exe: "akari.exe", key: "Akari", dirs: &["Akari"], update: &["--quiet"],
+        closes_itself: true, still_open: Some(10), admin: true, by_hand: true, settings_since: Some("1.0.0"), least: "1.0.0", signed: Signed::Minisign(SUITE),
+        note: "Windows will ask for an administrator. It is new and unsigned, so an antivirus may object.",
+        ..BASE
+    },
+    App {
         id: "hikyaku", kanji: "飛脚", name: "Hikyaku", english: "File Copier",
         about: "Copies and moves files, many at once, and reads every copy back to prove that it is right. If something interrupts it, it goes on where it was.",
         repo: Some("invictus-1/Hikyaku"), asset: "Hikyaku-Setup-", exe: "Hikyaku.exe", key: "Hikyaku", dirs: &[r"Programs\Hikyaku"], update: &["--silent"],
@@ -258,7 +266,7 @@ mod tests {
     #[test]
     fn the_list_before_a_download_knows_who_asks_for_an_administrator() {
         let of = |yes: fn(&App) -> bool| APPS.iter().filter(|a| yes(a)).map(|a| a.id).collect::<Vec<_>>();
-        assert_eq!(of(|a| a.admin), ["saihai", "shimatsu"]);
+        assert_eq!(of(|a| a.admin), ["saihai", "shimatsu", "akari"]);
         assert_eq!(of(|a| a.later > 0), ["kanade"]);
     }
 

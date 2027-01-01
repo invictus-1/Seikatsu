@@ -1,6 +1,7 @@
 // Looks at every page in every language, with the made-up state of dev/mock.js, in a browser without a window.
 // node dev/look.mjs [--shots <folder>] [--langs de,ru,long] [--themes royal,lacquer] [--sizes 980x640] [--pages apps,detail]
 // It says what is cut off, on two lines although it is a button, or outside the window. --shots also keeps the pictures.
+// For the README: --wait 4500 until everything hangs still, --scale 1.5, and --as 1.6.0 for the version shown.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -110,13 +111,13 @@ if (shots) mkdirSync(shots, { recursive: true });
 for (const size of sizes) for (const theme of themes) for (const page of pages) for (const lang of langs) {
   const [path, act] = PAGES[page], setup = path.includes('setup.html'), [width, height] = setup ? [860, 540] : size.split('x').map(Number);
   if (setup && size !== sizes[0]) continue;
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: +option('scale', 1), mobile: false });
   errors.length = 0;
-  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/${path}${path.includes('?') ? '&' : '?'}still&theme=${theme}&${lang === 'long' ? 'long' : `lang=${lang}`}` });
+  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/${path}${path.includes('?') ? '&' : '?'}still&version=${option('as', '0.1.0')}&theme=${theme}&${lang === 'long' ? 'long' : `lang=${lang}`}` });
   for (let i = 0; i < 100 && !(await js("!!document.documentElement?.classList.contains('ready') || !!document.getElementById('title')?.textContent").catch(() => false)); i++) await wait(50);
   await wait(300);
   await js(`{ ${act} }; document.fonts.ready.then(() => 1)`).catch((e) => errors.push(e.message));
-  await wait(page === 'ready' ? 3200 : 700);
+  await wait(page === 'ready' ? 3200 : +option('wait', 700));
   const found = [...await js(`(${faults})()`), ...errors.map((e) => `error: ${e.slice(0, 200)}`)];
   seen++;
   bad += found.length;

@@ -19,7 +19,7 @@ wear(info.theme, gold);
 gold.set(move);
 document.documentElement.classList.toggle('still', !move);
 
-const PETALS = 15;
+const PETALS = 16;
 $('crest').innerHTML = crest(Array(PETALS).fill(removing ? 'have' : ''));
 const petals = [...document.querySelectorAll('#crest .petal')];
 /** Turns the petals gold, or dark again, one after another. */

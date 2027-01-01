@@ -54,10 +54,12 @@ def scroll(s):
         s.add(f'<rect x="{x}" y="{y}" width="{a}" height="{b}" rx="2" fill="url(#auD)" {EDGE}/>')
 
 
-save('scroll', 164, 240, *part(164, 240, scroll))
+# In a small window the scrolls are longer, and their picture goes along (ui/app.js, hangRows).
+LONGER = 'preserveAspectRatio="none"'
+save('scroll', 164, 240, *part(164, 240, scroll), LONGER)
 # Its roller alone, for the moment it unrolls.
 roller = part(164, 14, scroll)
-save('roller', 164, 14, f'<g transform="translate(0 -221)">{"".join(re.findall(r'<rect x="(?:4|0|156)" y="22[^>]*>', roller[0]))}</g>', roller[1])
+save('roller', 164, 14, f'<g transform="translate(0 -221)">{"".join(re.findall(r'<rect x="(?:4|0|156)" y="22[^>]*>', roller[0]))}</g>', roller[1], LONGER)
 # Lacquer with gold corners, cut in nine by the page (border-image: 42 from each edge).
 save('frame', 200, 200, *part(200, 200, lambda s: japan.lacquer_frame(s, 40)), more='width="200" height="200"')
 
