@@ -10,6 +10,7 @@
   "Activity Tracker": "活动记录",
   "All apps": "所有应用",
   "All the lights of your PC in one place: mainboard, fans, keyboard, mouse and more, from nearly all makers. Eight themes light them up.": "在一个地方管理电脑的所有灯光：主板、风扇、键盘、鼠标等，支持几乎所有品牌。八个主题将它们点亮。",
+  "Keeps your camera and microphone switched off until you open them, and shows which program uses them. Its own camera can lock your pictures with a password.": "在你打开之前，摄像头和麦克风始终关闭，并显示哪个程序正在使用它们。自带的相机可以用密码锁住你的照片。",
   "All your pictures and videos in one private place. It tags them, finds duplicates and remembers what you watched.": "把你所有的图片和视频放在一个私密的地方。它会添加标签、查找重复项，并记住你看过什么。",
   "All {n} apps are here and up to date.": [
     "全部 {n} 个应用都已安装，且均为最新版本。"
@@ -176,6 +177,7 @@
   "Opens and makes zip, 7z and more, using every core your PC has.": "打开和创建 zip、7z 等压缩文件，并用上电脑的每一个核心。",
   "Open||button": "打开",
   "PC Lighting": "电脑灯光控制",
+  "Camera Lock": "摄像头锁",
   "PDF & Book Reader": "PDF 和图书阅读器",
   "PDFs, ebooks and comics. Edit a PDF, keep your books on a shelf, or turn one kind of file into another.": "PDF、电子书和漫画。可以编辑 PDF，把书放上书架，或将一种文件转换成另一种。",
   "Part of the window stopped working.": "窗口的一部分停止工作。",
@@ -365,6 +367,7 @@
   "Zakki couldn't search your notes.": "Zakki 无法搜索你的笔记。",
   "a hidden treasure": "珍藏的宝物",
   "a light in the night": "夜里的一盏灯",
+  "the gate on the road": "路上的关口",
   "a rushing stream": "奔流",
   "activity": "活动",
   "beginning and end": "始末",

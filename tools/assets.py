@@ -30,6 +30,7 @@ icons = {
     'shimatsu': '始末/docs/icon.png',
     'honryuu': 'Honryuu/app/icons/icon.png',
     'akari': '灯り/assets/icon.png',
+    'sekisho': '関所/assets/icon.png',
     'hikyaku': '飛脚/assets/icon.png',
     'kaido': '宿場/kaido/assets/icon.png',
     'noren': '宿場/noren/assets/icon.png',

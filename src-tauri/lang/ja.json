@@ -10,6 +10,7 @@
   "Activity Tracker": "アクティビティ記録",
   "All apps": "すべてのアプリ",
   "All the lights of your PC in one place: mainboard, fans, keyboard, mouse and more, from nearly all makers. Eight themes light them up.": "PCのすべてのライトをひとつの場所で。マザーボード、ファン、キーボード、マウスなど、ほぼすべてのメーカーに対応。8つのテーマが光らせます。",
+  "Keeps your camera and microphone switched off until you open them, and shows which program uses them. Its own camera can lock your pictures with a password.": "開けるまで、カメラとマイクをオフのままにします。どのプログラムが使っているかも表示します。内蔵のカメラ機能では、写真をパスワードで保護できます。",
   "All your pictures and videos in one private place. It tags them, finds duplicates and remembers what you watched.": "すべての画像と動画を、自分だけの場所にまとめます。タグを付け、重複を見つけ、見たものを覚えておきます。",
   "All {n} apps are here and up to date.": [
     "{n}個のアプリがすべてそろい、最新です。"
@@ -176,6 +177,7 @@
   "Opens and makes zip, 7z and more, using every core your PC has.": "zipや7zなどを開いたり作成したりできます。PCのすべてのコアを使います。",
   "Open||button": "開く",
   "PC Lighting": "PCのライティング",
+  "Camera Lock": "カメラロック",
   "PDF & Book Reader": "PDF・電子書籍リーダー",
   "PDFs, ebooks and comics. Edit a PDF, keep your books on a shelf, or turn one kind of file into another.": "PDF、電子書籍、コミックに対応。PDFの編集、本棚での本の管理、ほかの形式への変換ができます。",
   "Part of the window stopped working.": "ウィンドウの一部が動かなくなりました。",
@@ -365,6 +367,7 @@
   "Zakki couldn't search your notes.": "Zakkiでメモを検索できませんでした。",
   "a hidden treasure": "大切にしまってあるもの",
   "a light in the night": "夜にともる灯り",
+  "the gate on the road": "街道の関所",
   "a rushing stream": "激しい流れ",
   "activity": "活動",
   "beginning and end": "始めと終わり",

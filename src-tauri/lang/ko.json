@@ -10,6 +10,7 @@
   "Activity Tracker": "활동 기록",
   "All apps": "모든 앱",
   "All the lights of your PC in one place: mainboard, fans, keyboard, mouse and more, from nearly all makers. Eight themes light them up.": "PC의 모든 조명을 한곳에서 다뤄요. 메인보드, 팬, 키보드, 마우스 등 거의 모든 제조사를 지원해요. 여덟 가지 테마가 불을 밝혀요.",
+  "Keeps your camera and microphone switched off until you open them, and shows which program uses them. Its own camera can lock your pictures with a password.": "직접 열기 전까지 카메라와 마이크를 꺼 두고, 어떤 프로그램이 사용하는지 보여줘요. 자체 카메라로 찍은 사진은 비밀번호로 잠글 수 있어요.",
   "All your pictures and videos in one private place. It tags them, finds duplicates and remembers what you watched.": "모든 사진과 동영상을 나만의 공간 한곳에 모아요. 태그를 달고, 중복을 찾고, 무엇을 봤는지 기억해요.",
   "All {n} apps are here and up to date.": [
     "앱 {n}개가 모두 설치되어 있고 최신이에요."
@@ -176,6 +177,7 @@
   "Opens and makes zip, 7z and more, using every core your PC has.": "zip, 7z 등을 열고 만들어요. PC의 모든 코어를 사용해요.",
   "Open||button": "열기",
   "PC Lighting": "PC 조명",
+  "Camera Lock": "카메라 잠금",
   "PDF & Book Reader": "PDF·책 리더",
   "PDFs, ebooks and comics. Edit a PDF, keep your books on a shelf, or turn one kind of file into another.": "PDF, 전자책, 만화를 봐요. PDF를 편집하고, 책을 책장에 보관하고, 파일을 다른 형식으로 변환해요.",
   "Part of the window stopped working.": "창의 일부가 작동을 멈췄어요.",
@@ -365,6 +367,7 @@
   "Zakki couldn't search your notes.": "Zakki에서 메모를 검색하지 못했어요.",
   "a hidden treasure": "숨겨 둔 보물",
   "a light in the night": "밤에 켜진 불빛",
+  "the gate on the road": "길목의 관문",
   "a rushing stream": "세찬 물줄기",
   "activity": "활동",
   "beginning and end": "시작과 끝",

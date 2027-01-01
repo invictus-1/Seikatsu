@@ -50,7 +50,7 @@
 [data-theme="royal"] #detail .warn { background: #c0246f14; }
 
 /* The crest's round window, its petals' names and its heart */
-.crest .name { font: 800 13px Mincho, serif; fill: #ecd9ff; text-anchor: middle; pointer-events: none; }
+.crest .name { font: 800 12px Mincho, serif; fill: #ecd9ff; text-anchor: middle; pointer-events: none; }
 .crest .name.one { font-size: 17px; }
 .crest .petal.have + .name { fill: #1c0638; }
 .crest .petal.update + .name { fill: #fff; }
