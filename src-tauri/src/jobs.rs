@@ -346,6 +346,11 @@ fn lasts(program: &mut std::process::Child, moment: Duration) -> bool {
     true
 }
 
+/// Whether the setup of an app that is here opens its window and waits for a click.
+fn by_click(r: &Ready, before: Option<&installed::Found>) -> bool {
+    before.is_some_and(|b| r.app.update.is_empty() || (b.lost && r.app.repairs_by_click && !b.version.as_deref().is_some_and(|v| releases::newer(&r.release.version, v))))
+}
+
 /// Runs one setup and waits for it. Returns the phase it ended in.
 fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
     let hub = h.state::<Hub>();
@@ -375,20 +380,29 @@ fn run(h: &AppHandle, r: &Ready) -> Result<&'static str, Fault> {
         return Ok("done");
     }
     let mut program = quietly(|| setup.spawn()).map_err(unstarted)?;
-    let quiet = before.is_some() && !r.app.update.is_empty();
+    let repair = before.as_ref().is_some_and(|b| b.lost);
+    let quiet = before.is_some() && !by_click(r, before.as_ref());
     let code = wait_for(&mut program, Duration::from_secs(300), || if quiet {
         tell(h, r.app.id, "installing", 1.0, Some(tr("This takes longer than usual. The setup may be waiting for something, or an antivirus is looking at it. It goes on by itself.").into()));
     }).map_err(unstarted)?;
     // Some setups finish in a second process, so give the new version a moment to appear.
     for _ in 0..if code.success() { 32 } else { 4 } {
-        match hub.find(r.app).map(|f| f.version) {
+        // For a repair the same version is right at once; what has to come back is the entry.
+        match hub.find(r.app).filter(|f| !(repair && f.lost)).map(|f| f.version) {
             Some(Some(v)) if !releases::newer(&r.release.version, &v) => return Ok("done"),
             Some(None) if code.success() => return Ok("done"),
             _ => std::thread::sleep(Duration::from_millis(250)),
         }
     }
     let taken = std::fs::symlink_metadata(&held.path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
-    unchanged(r.app, quiet, code.code(), taken, hub.find(r.app).map(|f| f.version.unwrap_or_default()))
+    let now = hub.find(r.app);
+    if repair && quiet && !taken && code.success() && now.as_ref().is_some_and(|f| f.lost && f.version.as_deref().is_some_and(|v| !releases::newer(&r.release.version, v))) {
+        return Err(Fault::new(Problem::SetupEnd, Detail::None, sentences(&[
+            &fill("The setup ended, but Windows still has no entry for {app}.", &[("app", &r.app.name)]),
+            tr("If that doesn't change in a moment, try again."),
+        ])));
+    }
+    unchanged(r.app, quiet, code.code(), taken, now.map(|f| f.version.unwrap_or_default()))
 }
 
 /// Waits for a setup as long as it takes, and says so once when that is long. It is never ended: that could leave the
@@ -637,12 +651,21 @@ mod tests {
         r.release.version = "999.0.0".into();
         assert!(not_older(&r, None).is_ok());
         r.app = catalog::find("zakki").unwrap();
-        let mut before = installed::Found { version: None, exe: PathBuf::new(), uninstall: None };
+        let mut before = installed::Found { version: None, exe: PathBuf::new(), uninstall: None, lost: false };
         assert!(not_older(&r, Some(&before)).is_err());
         before.version = Some("1000.0.0".into());
         assert!(not_older(&r, Some(&before)).is_err());
         before.version = Some("1.10.1".into());
         assert!(not_older(&r, Some(&before)).is_ok());
+        // Updates are quiet. Only the repair of a few apps, at the version they have, waits for a click.
+        r.app = catalog::find("kanade").unwrap();
+        assert!(!by_click(&r, None) && !by_click(&r, Some(&before)));
+        before.lost = true;
+        assert!(!by_click(&r, Some(&before)));
+        r.release.version = "1.10.1".into();
+        assert!(by_click(&r, Some(&before)));
+        r.app = catalog::find("tenki").unwrap();
+        assert!(!by_click(&r, Some(&before)));
     }
 }
 
@@ -694,7 +717,7 @@ fn work_through(h: AppHandle, list: Vec<(&'static App, Arc<Turn>)>) {
                 yours.push(r);
                 return None;
             }
-            let asks = r.app.update.is_empty() && h.state::<Hub>().find(r.app).is_some();
+            let asks = by_click(&r, h.state::<Hub>().find(r.app).as_ref());
             if asks {
                 clicks.push(r);
                 None

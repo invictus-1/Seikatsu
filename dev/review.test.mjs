@@ -45,7 +45,7 @@ test('only a complete check says everything is up to date', () => {
     apps.push({ id: 'small', tray: 'extras', name: 'Small', here: false, installed: null, latest: '1.0.0' });
     runInNewContext(state + '\npaintSuite();', { ...words,
       $: id => nodes[id] ??= {}, checking, tray, own: null, crest() {}, now: () => ({ id: 'royal' }),
-      picked: new Set(), updates: () => [], yours: () => [], working: () => false,
+      picked: new Set(), updates: () => [], repairs: () => [], broken: () => false, yours: () => [], working: () => false,
       view: { asked: 1, complete, apps },
     });
     return `${nodes.headline.textContent} / ${nodes.subline.textContent}`;
@@ -68,7 +68,7 @@ test("Seikatsu's own update shows how far it is, and nothing else begins meanwhi
   let hear, busy = false;
   const context = { ...words,
     $: id => nodes[id] ??= {}, checking: false, tray: 'apps', own: null, crest() {}, now: () => ({ id: 'royal' }), jobs: new Map(), picked: new Set(),
-    updates: () => [], yours: () => [], working: () => busy, current: () => true, onTray: () => context.view.apps, suite: () => context.view.apps, plural: (n) => `${n}`,
+    updates: () => [], repairs: () => [], broken: () => false, yours: () => [], working: () => busy, current: () => true, onTray: () => context.view.apps, suite: () => context.view.apps, plural: (n) => `${n}`,
     view: { hubUpdate: '2.0.0', apps: [{ id: 'demo', name: 'Demo', here: true }] }, WORKING: ['queued', 'downloading', 'checking', 'ready', 'installing'],
     toast: (t) => calls.push(t), call: (...a) => calls.push(a), attempt() {}, paint() {}, T: { event: { listen: (_, f) => { hear = f; } } },
   };
@@ -233,4 +233,14 @@ test('a screen reader is told what Preferences are in one sentence, not all that
   const [, broken, usual] = open.match(/\$\('prefs'\)\.setAttribute\('aria-describedby', view\.protected \? '([\w-]+)' : '([\w-]+)'\)/);
   const page = source('ui/index.html'), prefs = page.slice(page.indexOf('<dialog id="prefs"'), page.indexOf('<dialog id="problems"'));
   for (const id of [broken, usual]) assert.match(prefs, new RegExp(`<p id="${id}"`));
+});
+
+test('an app that Windows has forgotten is offered a repair, and an update comes before it', () => {
+  const line = (name) => app.match(new RegExp(`^const ${name} = .*$`, 'm'))[0];
+  const ask = (apps, jobs = new Map()) => runInNewContext(`${line('broken')}\n${line('updates')}\n${line('repairs')}\n({ updates: updates().map((a) => a.id).join(), repairs: repairs().map((a) => a.id).join() })`, { view: { apps }, jobs });
+  const paper = { id: 'paper', here: true, lost: true, update: false }, ink = { id: 'ink', here: true, lost: true, update: true }, well = { id: 'well', here: true, lost: false, update: false };
+  assert.deepEqual({ ...ask([paper, ink, well]) }, { updates: 'ink', repairs: 'paper' });
+  // Its setup is waiting for the person already: not offered a second time.
+  assert.equal(ask([paper], new Map([['paper', { phase: 'yours' }]])).repairs, '');
+  assert.match(app, /if \(repairs\(\)\.length\) return get\(repairs\(\)/);
 });

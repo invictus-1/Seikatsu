@@ -32,6 +32,8 @@ pub struct App {
     pub dirs: &'static [&'static str],
     /// Makes the setup update without asking. Empty: its window opens as usual.
     pub update: &'static [&'static str],
+    /// Updates quietly, but puts a lost entry back only after a click in its window.
+    pub repairs_by_click: bool,
     /// Asks a running copy to save and quit, for apps that live in the tray.
     pub quit: Option<&'static str>,
     /// Its setup closes the app by itself.
@@ -66,7 +68,7 @@ pub enum Tray {
 }
 
 const BASE: App = App {
-    id: "", kanji: "", name: "", english: "", about: "", repo: None, asset: "", exe: "", key: "", dirs: &[], update: &[],
+    id: "", kanji: "", name: "", english: "", about: "", repo: None, asset: "", exe: "", key: "", dirs: &[], update: &[], repairs_by_click: false,
     quit: None, closes_itself: false, still_open: None, admin: false, by_hand: false, settings_since: None, later: 0, note: "", signed: Signed::No, least: "0.0.0", tray: Tray::Apps,
 };
 
@@ -93,7 +95,7 @@ pub const APPS: &[App] = &[
     App {
         id: "doga", kanji: "動画", name: "Dōga", english: "Video Player",
         about: "Plays a video exactly as it was made, with instant seeking previews and your whole series lined up.",
-        repo: Some("invictus-1/Doga"), asset: "Doga-Setup-", exe: "doga.exe", key: "Doga", dirs: &[r"Programs\Doga"], update: &["--update", "--no-open"],
+        repo: Some("invictus-1/Doga"), asset: "Doga-Setup-", exe: "doga.exe", key: "Doga", dirs: &[r"Programs\Doga"], update: &["--update", "--no-open"], repairs_by_click: true,
         settings_since: Some("0.11.0"), least: "0.12.0",
         signed: Signed::Ecdsa(include_bytes!("../doga.pub")),
         ..BASE
@@ -108,7 +110,7 @@ pub const APPS: &[App] = &[
     App {
         id: "kanade", kanji: "奏", name: "Kanade", english: "Piano Learning",
         about: "Learn any song with falling notes on a real concert grand. It waits for you and scores your playing.",
-        repo: Some("invictus-1/Kanade"), asset: "Kanade.Setup.", exe: "kanade.exe", key: "Kanade", dirs: &[r"Programs\Kanade"], update: &["--update"],
+        repo: Some("invictus-1/Kanade"), asset: "Kanade.Setup.", exe: "kanade.exe", key: "Kanade", dirs: &[r"Programs\Kanade"], update: &["--update"], repairs_by_click: true,
         note: "Its setup downloads the pianos, about 1.5 GB.", later: 1536,
         settings_since: Some("0.3.0"), least: "0.3.1", signed: Signed::Minisign(SUITE),
         ..BASE

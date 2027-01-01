@@ -20,6 +20,8 @@ const PAGES = {
   desk: ['ui/index.html?all', "document.querySelector('[data-tray=desktop]').click(); document.querySelector('[data-id=kaido]').click()"],
   detail: ['ui/index.html', "document.querySelector('[data-id=ongaku]').click()"],
   hand: ['ui/index.html?fresh', "document.querySelector('[data-id=saihai]').click()"],
+  lost: ['ui/index.html?all&lost=tenki,ongaku,kanade,gazou,doga,shorui,katsudo,saihai', ''],
+  lostpage: ['ui/index.html?all&lost=tenki,saihai', "document.querySelector('[data-id=saihai]').click()"],
   notes: ['ui/index.html', "{ const s = document.getElementById('seek'); s.value = 'tea'; s.dispatchEvent(new Event('input')); }"],
   list: ['ui/index.html?fresh', "document.getElementById('main-act').click(); setTimeout(() => document.getElementById('main-act').click(), 200)"],
   prefs: ['ui/index.html', "document.getElementById('prefs-open').click()"],

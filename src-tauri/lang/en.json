@@ -35,6 +35,10 @@
     "{n} app selected",
     "{n} apps selected"
   ],
+  "{n} apps to repair": [
+    "{n} app to repair",
+    "{n} apps to repair"
+  ],
   "{n} notes": [
     "{n} note",
     "{n} notes"

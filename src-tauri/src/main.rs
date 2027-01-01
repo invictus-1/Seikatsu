@@ -262,6 +262,10 @@ struct Card {
     installed: Option<String>,
     here: bool,
     removable: bool,
+    /// Windows has lost its entry. Its own setup puts that back.
+    lost: bool,
+    /// That needs a click in its setup's window.
+    clicks: bool,
     settings: bool,
     /// Its notes can be searched from here.
     searches: bool,
@@ -298,6 +302,8 @@ fn card(hub: &Hub, app: &'static App) -> Card {
         repo: app.repo,
         here: found.is_some(),
         removable: found.as_ref().is_some_and(|f| f.uninstall.is_some()),
+        lost: app.repo.is_some() && found.as_ref().is_some_and(|f| f.lost),
+        clicks: app.repairs_by_click,
         settings: opens_settings(app, version.as_deref()),
         searches: notes::can(app, version.as_deref()),
         update: matches!((&release, &version), (Some(r), Some(v)) if releases::newer(&r.version, v)),
@@ -890,7 +896,7 @@ mod tests {
         let found = |uninstall: Option<&str>| installed::Found {
             exe: PathBuf::from(r"C:\Sample\PaperGarden\garden.exe"),
             version: Some("1.2.3".into()),
-            uninstall: uninstall.map(Into::into),
+            uninstall: uninstall.map(Into::into), lost: false,
         };
         let run = |exe: &str, args: &str| Ok(Removal::Run(exe.into(), args.into()));
         // Same folder, quoted or not, any case.

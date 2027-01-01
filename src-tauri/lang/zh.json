@@ -39,6 +39,7 @@
   "Close Seikatsu and open it again.": "请关闭并重新打开 Seikatsu。",
   "Close it first": "请先关闭",
   "Close this window and open Seikatsu normally, without Run as administrator. This also applies to setup and removal.": "请关闭此窗口，然后正常打开 Seikatsu，不要使用“以管理员身份运行”。安装和卸载时也请如此。",
+  "Close {name} and repair": "关闭 {name} 并修复",
   "Close {name} and update": "关闭 {name} 并更新",
   "Copied.": "已复制。",
   "Copies and moves files, many at once, and reads every copy back to prove that it is right. If something interrupts it, it goes on where it was.": "同时复制和移动大量文件，并重新读取每个副本以确认无误。如果中途被打断，会从原处继续。",
@@ -192,6 +193,13 @@
   "Removes programs and cleans up what they leave behind. It says what each thing is and keeps it for 30 days, in case you want it back.": "移除程序并清理它们留下的东西。它会说明每一项是什么，并保留 30 天，以便你想恢复。",
   "Remove||button: Seikatsu": "卸载",
   "Removing Seikatsu": "正在卸载 Seikatsu",
+  "Repair all": "全部修复",
+  "Repair {name}": "修复 {name}",
+  "Repairing {name}": "正在修复 {name}",
+  "Repairing||on a tile": "修复中",
+  "Repairs itself.": "会自动修复。",
+  "Repair||button": "修复",
+  "Repair||on a tile: it needs one": "修复",
   "Replace the unreadable file with the original preferences. Your apps and their files stay as they are.": "用初始设置替换无法读取的文件。你的应用及其文件保持不变。",
   "Report": "报告",
   "Reset preferences": "重置设置",
@@ -267,6 +275,7 @@
   "The release isn't signed, so nothing was run.": "发布版本没有签名，因此没有运行任何内容。",
   "The set is complete": "全套已齐",
   "The setup couldn't finish.": "安装程序未能完成。",
+  "The setup ended, but Windows still has no entry for {app}.": "安装程序已结束，但 Windows 中仍没有 {app} 的条目。",
   "The setup ended, but {app} is still at version {version}.": "安装程序已结束，但 {app} 仍是版本 {version}。",
   "The setup ended, but {app} is still there.": "安装程序已结束，但 {app} 仍是原来的样子。",
   "The setup ended, but {app} isn't installed now.": "安装程序已结束，但 {app} 目前未安装。",
@@ -281,6 +290,7 @@
   "Theme": "主题",
   "There is no release yet.": "还没有发布版本。",
   "There isn't enough room on the disk. This needs about {need} MB, and {free} MB are free. Nothing was downloaded.": "磁盘空间不足。大约需要 {need} MB，可用空间为 {free} MB。没有下载任何内容。",
+  "They are missing from Windows' list of apps: {apps}. The apps and your data are still here.": "Windows 的应用列表中缺少：{apps}。应用和你的数据都还在。",
   "This PC is missing Microsoft WebView2, which draws the window.\n\nGet it from Microsoft now? It is free and takes about a minute.": "这台电脑缺少用来绘制窗口的 Microsoft WebView2。\n\n要现在从 Microsoft 获取吗？它是免费的，大约需要一分钟。",
   "This app has no public releases.": "此应用没有公开发布的版本。",
   "This app has no signature check, so nothing was run.": "此应用没有签名检查，因此没有运行任何内容。",
@@ -381,7 +391,10 @@
     "{n} 个应用中已安装 {have} 个。可在右侧选择更多。"
   ],
   "{name} (manual setup)": "{name}（手动安装）",
+  "{name} is missing from Windows' list of apps. The app and your data are still here. Its setup puts it back.": "Windows 的应用列表中缺少 {name}。应用和你的数据都还在。它的安装程序会把它加回列表。",
+  "{name} is open, so it wasn't repaired. Anything unsaved will still be asked about.": "{name} 正在运行，因此未修复。如有未保存的内容，仍会询问你。",
   "{name} is open, so it wasn't updated. Anything unsaved will still be asked about.": "{name} 正在运行，因此未更新。如有未保存的内容，仍会询问你。",
+  "{name} is open. Close it to repair it.": "{name} 正在运行。请关闭它以进行修复。",
   "{name} is open. Close it to update.": "{name} 正在运行。请关闭它以进行更新。",
   "{name} is still open. It may be asking you something.": "{name} 仍在运行。它可能正在询问你。",
   "{name}, {what}. Installed. {state}": "{name}，{what}。已安装。{state}",
@@ -391,6 +404,9 @@
   "{n} MB": "{n} MB",
   "{n} apps selected": [
     "已选择 {n} 个应用"
+  ],
+  "{n} apps to repair": [
+    "有 {n} 个应用需要修复"
   ],
   "{n} notes": [
     "{n} 条笔记"

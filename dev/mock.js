@@ -11,6 +11,8 @@ const here = q.has('fresh') ? [] : q.has('all') ? apps.map((a) => a.id) : ['hizo
 const old = q.has('fresh') || q.has('all') || q.has('current') ? [] : ['ongaku', 'katsudo'];
 for (const a of apps) {
   Object.assign(a, { checked: 1797334800, here: here.includes(a.id), update: old.includes(a.id), latest: a.repo && '1.2.0', size: a.repo ? (a.name.length * 7 + 3) * 1048576 : 0, settings: true, searches: a.id === 'zakki', removable: true, notes: '## New\n- **Faster** opening\n- A `quiet` fix for [long names](x)', date: '' });
+  a.lost = (q.get('lost') ?? '').split(',').includes(a.id); // ?lost=tenki,saihai: Windows has no entry for them
+  a.clicks = /repairs_by_click: true/.test(rust.split(`id: "${a.id}"`)[1].split('..BASE')[0]);
   a.installed = a.here ? (a.update ? '1.1.0' : '1.2.0') : null;
 }
 const LANGUAGES = ['de', 'es', 'ru', 'zh', 'ja', 'ko'];
@@ -39,7 +41,7 @@ async function job(id) {
   running--;
   if (q.get('fail') === id) return tell('failed', 1, tr("The download doesn't match GitHub's checksum, so nothing was run."));
   if (q.get('open') === id) return tell('open');
-  Object.assign(a, { here: true, update: false, installed: a.latest });
+  Object.assign(a, { here: true, update: false, lost: false, installed: a.latest });
   tell('done');
 }
 const api = {

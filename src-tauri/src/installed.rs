@@ -18,6 +18,8 @@ pub struct Found {
     pub exe: PathBuf,
     pub version: Option<String>,
     pub uninstall: Option<String>,
+    /// It is in its usual folder, but Windows' list of programs has no entry for it any more.
+    pub lost: bool,
 }
 
 fn entry(app: &App) -> Option<RegKey> {
@@ -59,14 +61,17 @@ pub fn find(app: &App, extra: Option<&str>) -> Option<Found> {
     places.extend(value("InstallLocation").map(|d| Path::new(d.trim_matches('"')).join(app.exe)));
     places.extend(uninstall.as_deref().and_then(split_command).and_then(|(exe, _)| Some(exe.parent()?.join(app.exe))));
     let base = std::env::var_os(if app.admin { "ProgramFiles" } else { "LOCALAPPDATA" }).map(PathBuf::from).unwrap_or_default();
-    places.extend(app.dirs.iter().map(|d| base.join(d).join(app.exe)));
+    let usual: Vec<PathBuf> = app.dirs.iter().map(|d| base.join(d).join(app.exe)).collect();
+    places.extend(usual.iter().cloned());
     places.extend(extra.map(PathBuf::from));
     let exe = places.into_iter().find(|p| app_path(p, app) && p.is_file())?;
     // The exe knows best: an app that replaced itself may have left an old number in the registry.
     let version = file_version(&exe)
         .or_else(|| std::fs::read_to_string(exe.with_file_name(".doga-install")).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()))
         .or_else(|| value("DisplayVersion"));
-    Some(Found { exe, version, uninstall })
+    // A copy the person pointed to, somewhere else, never had an entry.
+    let lost = entry.is_none() && usual.contains(&exe);
+    Some(Found { exe, version, uninstall, lost })
 }
 
 pub fn file_version(exe: &Path) -> Option<String> {

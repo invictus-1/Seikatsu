@@ -16,7 +16,7 @@ export function plan(apps, free = null) {
   const rows = apps.map((a) => ({
     name: a.name,
     size: a.size ? amount(a.size) : tr('size not known'),
-    how: sentences(a.hand ? tr('You start its setup yourself.') : a.here ? tr('Updates by itself.') : tr('Its setup opens by itself.'), later(a) && tr('It then downloads {size} more.', { size: amount(later(a)) })),
+    how: sentences(a.hand ? tr('You start its setup yourself.') : a.here ? (a.lost && !a.update ? (a.clicks ? tr('Its setup opens by itself.') : tr('Repairs itself.')) : tr('Updates by itself.')) : tr('Its setup opens by itself.'), later(a) && tr('It then downloads {size} more.', { size: amount(later(a)) })),
     admin: !!a.admin,
   }));
   return {

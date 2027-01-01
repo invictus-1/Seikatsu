@@ -30,6 +30,9 @@ const WORKING = ['queued', 'downloading', 'checking', 'ready', 'installing'];
 const working = (id) => WORKING.includes(jobs.get(id)?.phase);
 const yours = () => view.apps.filter((a) => jobs.get(a.id)?.phase === 'yours'); // setups the person starts
 const updates = () => view.apps.filter((a) => a.update && jobs.get(a.id)?.phase !== 'yours');
+// Windows lost its entry for these. An update puts it back as well, so a repair is only for the newest version.
+const broken = (a) => !!a.lost && !a.update;
+const repairs = () => view.apps.filter((a) => broken(a) && jobs.get(a.id)?.phase !== 'yours');
 // The last check had every answer and every version could be compared: only then is "up to date" true.
 const current = () => !!view.complete && !view.apps.some((a) => a.here && (!a.installed || !a.latest));
 const suite = () => view.apps.filter((a) => a.tray === 'apps');
@@ -52,12 +55,13 @@ function state(a) {
     case 'downloading': return percent(j.pct);
     case 'checking': return tr('Checking||on a tile: the download');
     case 'ready': return tr('Next||on a tile: this one is installed next');
-    case 'installing': return a.here ? tr('Updating||on a tile') : tr('Installing||on a tile');
+    case 'installing': return broken(a) ? tr('Repairing||on a tile') : a.here ? tr('Updating||on a tile') : tr('Installing||on a tile');
     case 'open': return tr('Close it first');
     case 'yours': return tr('Setup ready');
     case 'failed': return tr('Failed');
   }
   if (a.update) return tr('Update||on a tile: there is one');
+  if (broken(a)) return tr('Repair||on a tile: it needs one');
   if (a.here) return a.installed ?? tr('Installed||on a tile');
   return picked.has(a.id) ? tr('Selected||on a tile') : mb(a.size);
 }
@@ -67,7 +71,7 @@ function paintTile(a) {
   if (!t) return;
   const j = jobs.get(a.id);
   t.classList.toggle('have', a.here && !working(a.id));
-  t.classList.toggle('update', a.update);
+  t.classList.toggle('update', a.update || broken(a));
   t.classList.toggle('picked', picked.has(a.id));
   if (!a.here && !j) t.setAttribute('aria-pressed', String(picked.has(a.id)));
   else t.removeAttribute('aria-pressed');
@@ -128,9 +132,9 @@ addEventListener('resize', fillRow);
 
 function paintSuite() {
   const run = view.apps.filter((a) => working(a.id));
-  const up = updates(), here = onTray(), have = here.filter((a) => a.here).length;
+  const up = updates(), fix = repairs(), here = onTray(), have = here.filter((a) => a.here).length;
   // Drawn again only for a change, so its own movement isn't cut short.
-  const kinds = suite().map((a) => (a.update ? 'update' : a.here ? 'have' : '')), key = [now().id, ...kinds].join();
+  const kinds = suite().map((a) => (a.update || broken(a) ? 'update' : a.here ? 'have' : '')), key = [now().id, ...kinds].join();
   if ($('crest').dataset.key !== key) $('crest').innerHTML = crest(kinds, now(), suite().map((a) => a.kanji));
   $('crest').dataset.key = key;
   $('crest').classList.toggle('checking', checking);
@@ -140,8 +144,8 @@ function paintSuite() {
   let head, sub;
   if (run.length) {
     const now = run.find((a) => jobs.get(a.id).phase === 'installing');
-    head = !now ? count('Fetching {n} apps', run.length) : now.here ? tr('Updating {name}', now) : tr('Installing {name}', now);
-    sub = !now ? tr('Every download is checked before it runs.') : now.here ? jobs.get(now.id).error ?? tr('This takes a moment.') : tr("Follow {name}'s setup. The next one starts when it closes.", now);
+    head = !now ? count('Fetching {n} apps', run.length) : broken(now) ? tr('Repairing {name}', now) : now.here ? tr('Updating {name}', now) : tr('Installing {name}', now);
+    sub = !now ? tr('Every download is checked before it runs.') : now.here && !(broken(now) && now.clicks) ? jobs.get(now.id).error ?? tr('This takes a moment.') : tr("Follow {name}'s setup. The next one starts when it closes.", now);
     act.textContent = count('{n} to go', run.length);
   } else if (picked.size) {
     const size = view.apps.filter((a) => picked.has(a.id)).reduce((n, a) => n + a.size, 0);
@@ -156,6 +160,10 @@ function paintSuite() {
     sub = up.map((a) => a.hand ? tr('{name} (manual setup)', a) : a.name).join(' · ');
     const hand = up.filter((a) => a.hand);
     act.textContent = hand.length === up.length ? tr('Download updates') : up.length === 1 ? tr('Update {name}', up[0]) : tr('Update all');
+  } else if (fix.length) {
+    head = count('{n} apps to repair', fix.length);
+    sub = tr("They are missing from Windows' list of apps: {apps}. The apps and your data are still here.", { apps: names(fix.map((a) => a.name)) });
+    act.textContent = fix.every((a) => a.hand) ? count('Download {n} setups', fix.length) : fix.length === 1 ? tr('Repair {name}', fix[0]) : tr('Repair all');
   } else if (yours().length) {
     const list = yours();
     head = count('{n} setups for you', list.length);
@@ -190,7 +198,7 @@ function paintSuite() {
     const on = b.dataset.tray === tray;
     b.setAttribute('aria-selected', String(on));
     b.tabIndex = on ? 0 : -1;
-    b.classList.toggle('news', !on && up.some((a) => a.tray === b.dataset.tray));
+    b.classList.toggle('news', !on && [...up, ...fix].some((a) => a.tray === b.dataset.tray));
   }
   $('trays').hidden = view.apps.every((a) => a.tray === 'apps');
 }
@@ -221,18 +229,22 @@ function paintDetail() {
   big.style.setProperty('--brush', `url(royal/${a.id}.svg)`);
   const row = make('div', 'row'), links = make('div', 'links');
   if (working(a.id)) row.append(...(j.phase === 'installing' ? [] : [btn('quiet', tr('Cancel'), 'cancel')]));
-  else if (j?.phase === 'open') row.append(btn('gold', tr('Close {name} and update', a), 'close'));
+  else if (j?.phase === 'open') row.append(btn('gold', broken(a) ? tr('Close {name} and repair', a) : tr('Close {name} and update', a), 'close'));
   else if (j?.phase === 'yours') row.append(btn('gold', tr('Show the setup'), 'yours'));
   else if (a.hand && (!a.here || a.update)) row.append(btn('gold download', tr('Download setup'), 'get'));
   else if (a.update) row.append(btn('gold', tr('Update to {version}', { version: a.latest }), 'get'));
+  else if (broken(a)) row.append(btn('gold', tr('Repair||button'), 'get'));
   else if (!a.here) row.append(btn('gold', tr('Install||button'), 'get'));
-  if (a.here) row.append(btn(a.update || j?.phase === 'open' ? 'quiet' : 'gold', tr('Open||button'), 'open'), btn('quiet', tr('Settings'), 'settings'));
+  if (a.here) row.append(btn(a.update || broken(a) || j?.phase === 'open' ? 'quiet' : 'gold', tr('Open||button'), 'open'), btn('quiet', tr('Settings'), 'settings'));
   if (a.repo) links.append(btn('', tr('GitHub page'), 'page'));
   if (a.here && a.removable && !working(a.id)) links.append(btn('', tr('Uninstall||button'), 'remove'));
   box.replaceChildren(btn('back', `← ${tr('All apps')}`, 'back'), big, title, make('p', 'about', a.about));
   if (j?.phase === 'failed') box.append(make('p', 'warn', j.error));
-  else if (j?.phase === 'open') box.append(make('p', 'warn', tr("{name} is open, so it wasn't updated. Anything unsaved will still be asked about.", a)));
+  else if (j?.phase === 'open') box.append(make('p', 'warn', broken(a) ? tr("{name} is open, so it wasn't repaired. Anything unsaved will still be asked about.", a) : tr("{name} is open, so it wasn't updated. Anything unsaved will still be asked about.", a)));
   else if (j?.phase === 'yours') box.append(make('p', 'warn', tr('Open the {name} setup yourself. Seikatsu checked it at download. If Windows or antivirus warns you, stop.', a)));
+  else if (broken(a) && !working(a.id)) {
+    box.append(make('p', 'warn', sentences(tr("{name} is missing from Windows' list of apps. The app and your data are still here. Its setup puts it back.", a), a.hand ? tr('You start its setup yourself.') : a.clicks && tr('Its setup opens by itself.'), a.hand && setupApproval(a.id))));
+  }
   else if (a.hand && !working(a.id) && (!a.here || a.update)) {
     box.append(make('p', 'warn', sentences(tr('You open this setup yourself because antivirus software may block automatic installs.'), setupApproval(a.id))));
   }
@@ -317,7 +329,7 @@ async function refresh() {
   view = answer;
   if (!view.apps.some((a) => a.searches) && ($('seek').value || found)) forget();
   for (const id of picked) if (view.apps.find((a) => a.id === id)?.here) picked.delete(id);
-  for (const a of view.apps) if (a.here && !a.update && jobs.get(a.id)?.phase === 'yours') jobs.delete(a.id);
+  for (const a of view.apps) if (a.here && !a.update && !a.lost && jobs.get(a.id)?.phase === 'yours') jobs.delete(a.id);
   paint();
 }
 
@@ -391,7 +403,7 @@ T.event.listen('job', async ({ payload: j }) => {
     return;
   }
   if (j.phase === 'failed') toast(tr('{name}: {text}', { name: a.name, text: j.error }));
-  if (j.phase === 'open') toast(tr('{name} is open. Close it to update.', a));
+  if (j.phase === 'open') toast(broken(a) ? tr('{name} is open. Close it to repair it.', a) : tr('{name} is open. Close it to update.', a));
   await refresh();
   if (j.phase === 'done') {
     const t = document.querySelector(`.tile[data-id="${j.id}"]`);
@@ -482,6 +494,7 @@ $('detail').addEventListener('click', async (e) => {
 $('main-act').addEventListener('click', () => {
   if (picked.size) return get([...picked]);
   if (updates().length) return get(updates().map((a) => a.id));
+  if (repairs().length) return get(repairs().map((a) => a.id));
   if (yours().length) return attempt(call('show_setups'));
   for (const a of onTray()) if (!a.here) picked.add(a.id);
   paint();

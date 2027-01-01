@@ -41,6 +41,7 @@
   "Close Seikatsu and open it again.": "Schließe Seikatsu und öffne es wieder.",
   "Close it first": "Erst schließen",
   "Close this window and open Seikatsu normally, without Run as administrator. This also applies to setup and removal.": "Schließe dieses Fenster und öffne Seikatsu ganz normal, ohne „Als Administrator ausführen“. Das gilt auch für die Installation und die Deinstallation.",
+  "Close {name} and repair": "{name} schließen und reparieren",
   "Close {name} and update": "{name} schließen und aktualisieren",
   "Copied.": "Kopiert.",
   "Copies and moves files, many at once, and reads every copy back to prove that it is right. If something interrupts it, it goes on where it was.": "Kopiert und verschiebt Dateien, viele auf einmal, und liest jede Kopie noch einmal, um zu beweisen, dass sie stimmt. Nach einer Unterbrechung geht es dort weiter, wo es aufgehört hat.",
@@ -199,6 +200,13 @@
   "Removes programs and cleans up what they leave behind. It says what each thing is and keeps it for 30 days, in case you want it back.": "Entfernt Programme und räumt auf, was sie zurücklassen. Shimatsu sagt dir, was jedes Teil ist, und bewahrt es 30 Tage auf, falls du es zurückhaben willst.",
   "Remove||button: Seikatsu": "Deinstallieren",
   "Removing Seikatsu": "Seikatsu wird deinstalliert",
+  "Repair all": "Alle reparieren",
+  "Repair {name}": "{name} reparieren",
+  "Repairing {name}": "{name} wird repariert",
+  "Repairing||on a tile": "Reparatur läuft",
+  "Repairs itself.": "Repariert sich von selbst.",
+  "Repair||button": "Reparieren",
+  "Repair||on a tile: it needs one": "Reparieren",
   "Replace the unreadable file with the original preferences. Your apps and their files stay as they are.": "Die nicht lesbare Datei wird durch die ursprünglichen Einstellungen ersetzt. Deine Apps und ihre Dateien bleiben, wie sie sind.",
   "Report": "Bericht",
   "Reset preferences": "Zurücksetzen",
@@ -274,6 +282,7 @@
   "The release isn't signed, so nothing was run.": "Die Veröffentlichung ist nicht signiert, deshalb wurde nichts ausgeführt.",
   "The set is complete": "Die Sammlung ist komplett",
   "The setup couldn't finish.": "Das Setup konnte nicht fertig werden.",
+  "The setup ended, but Windows still has no entry for {app}.": "Das Setup ist beendet, aber Windows hat noch immer keinen Eintrag für {app}.",
   "The setup ended, but {app} is still at version {version}.": "Das Setup ist beendet, aber {app} hat noch Version {version}.",
   "The setup ended, but {app} is still there.": "Das Setup ist beendet, aber {app} ist noch da.",
   "The setup ended, but {app} isn't installed now.": "Das Setup ist beendet, aber {app} ist jetzt nicht installiert.",
@@ -288,6 +297,7 @@
   "Theme": "Design",
   "There is no release yet.": "Es gibt noch keine Veröffentlichung.",
   "There isn't enough room on the disk. This needs about {need} MB, and {free} MB are free. Nothing was downloaded.": "Auf dem Datenträger ist nicht genug Platz. Nötig sind etwa {need} MB, frei sind {free} MB. Es wurde nichts heruntergeladen.",
+  "They are missing from Windows' list of apps: {apps}. The apps and your data are still here.": "In der App-Liste von Windows fehlt: {apps}. Die Apps und deine Daten sind noch da.",
   "This PC is missing Microsoft WebView2, which draws the window.\n\nGet it from Microsoft now? It is free and takes about a minute.": "Auf diesem PC fehlt Microsoft WebView2. Es zeichnet das Fenster.\n\nJetzt von Microsoft holen? Es ist kostenlos und dauert etwa eine Minute.",
   "This app has no public releases.": "Von dieser App gibt es keine öffentlichen Versionen.",
   "This app has no signature check, so nothing was run.": "Für diese App gibt es keine Signaturprüfung, deshalb wurde nichts ausgeführt.",
@@ -389,7 +399,10 @@
     "{have} von {n} Apps sind da. Wähle rechts weitere aus."
   ],
   "{name} (manual setup)": "{name} (von Hand)",
+  "{name} is missing from Windows' list of apps. The app and your data are still here. Its setup puts it back.": "{name} fehlt in der App-Liste von Windows. Die App und deine Daten sind noch da. Ihr Setup trägt sie wieder ein.",
+  "{name} is open, so it wasn't repaired. Anything unsaved will still be asked about.": "{name} ist geöffnet und wurde deshalb nicht repariert. Nach allem, was nicht gespeichert ist, wirst du noch gefragt.",
   "{name} is open, so it wasn't updated. Anything unsaved will still be asked about.": "{name} ist geöffnet und wurde deshalb nicht aktualisiert. Nach allem, was nicht gespeichert ist, wirst du noch gefragt.",
+  "{name} is open. Close it to repair it.": "{name} ist geöffnet. Schließe es, um es zu reparieren.",
   "{name} is open. Close it to update.": "{name} ist geöffnet. Schließe es, um zu aktualisieren.",
   "{name} is still open. It may be asking you something.": "{name} ist noch geöffnet. Vielleicht fragt es dich etwas.",
   "{name}, {what}. Installed. {state}": "{name}, {what}. Installiert. {state}",
@@ -400,6 +413,10 @@
   "{n} apps selected": [
     "{n} App ausgewählt",
     "{n} Apps ausgewählt"
+  ],
+  "{n} apps to repair": [
+    "{n} App zu reparieren",
+    "{n} Apps zu reparieren"
   ],
   "{n} notes": [
     "{n} Notiz",
